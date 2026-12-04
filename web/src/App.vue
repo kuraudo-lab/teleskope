@@ -16,6 +16,11 @@ import DetailDrawer from "./components/DetailDrawer.vue";
 import AdvisorPage from "./components/AdvisorPage.vue";
 import AnalysisPanel from "./components/AnalysisPanel.vue";
 import TopologyView from "./components/TopologyView.vue";
+import SpatialView from "./components/SpatialView.vue";
+import {
+  readSpatialPreference,
+  writeSpatialPreference,
+} from "./domain/spatial-model";
 import { publicationStatus, eventKind } from "./runtime/source-status";
 import { logo } from "./logo";
 import { symbols } from "./symbols";
@@ -58,6 +63,22 @@ const namespaceSelection = computed({
     namespace.value = value;
   },
 });
+const spatialEnabled = ref(readSpatialPreference());
+const spatialActive = computed(
+  () => page.value === "overview" && spatialEnabled.value,
+);
+const spatialError = ref("");
+function toggleSpatial() {
+  spatialEnabled.value = !spatialEnabled.value;
+  writeSpatialPreference(spatialEnabled.value);
+  spatialError.value = "";
+  selected.value = null;
+}
+function spatialUnavailable(message: string) {
+  spatialEnabled.value = false;
+  writeSpatialPreference(false);
+  spatialError.value = message;
+}
 const selected = ref<Resource | null>(null),
   menu = ref(""),
   exportOpen = ref(false),
@@ -309,8 +330,38 @@ onUnmounted(() => {
 </script>
 <template>
   <div v-html="symbols" aria-hidden="true"></div>
-  <div class="shell">
-    <header class="app-topbar">
+  <div class="shell" :class="{ 'spatial-shell': spatialActive }">
+    <header v-if="spatialActive" class="spatial-topbar">
+      <div class="spatial-brand">
+        <span class="spatial-logo" aria-hidden="true"></span>teleskope
+      </div>
+      <div class="spatial-breadcrumb">
+        Workspace <span>/</span> <b>Spatial explorer</b>
+      </div>
+      <div class="spatial-header-right">
+        <button
+          id="experimentalSpatial"
+          class="spatial-experimental"
+          aria-label="Use classic view"
+          aria-pressed="true"
+          title="Experimental mode is on. Click to return to the classic view."
+          @click="toggleSpatial"
+        >
+          EXPERIMENTAL · ON
+        </button>
+        <span
+          >{{
+            recorded
+              ? "Recorded snapshot"
+              : boot.mode === "offline"
+                ? "Archived report"
+                : "Live inventory"
+          }}
+          · {{ cluster.name ? "EKS" : "Kubernetes" }}</span
+        >
+      </div>
+    </header>
+    <header v-else class="app-topbar">
       <div class="brand">
         <div class="logo" aria-hidden="true"><img :src="logo" alt="" /></div>
         <div>
@@ -392,6 +443,20 @@ onUnmounted(() => {
         </button>
       </nav>
       <div class="global-actions">
+        <button
+          v-if="page === 'overview'"
+          id="experimentalSpatial"
+          class="action-button"
+          :aria-pressed="spatialEnabled"
+          @click="toggleSpatial"
+          title="Experimental spatial explorer. Turn off to restore the classic view."
+        >
+          {{
+            spatialEnabled
+              ? "Use classic view"
+              : "Enable spatial (experimental)"
+          }}
+        </button>
         <select
           id="focus"
           v-model="namespaceSelection"
@@ -472,8 +537,19 @@ onUnmounted(() => {
     <p v-if="s.error || exportError" role="alert" class="error">
       {{ s.error || exportError }}
     </p>
+    <p v-if="spatialError" class="error" role="status">{{ spatialError }}</p>
+    <SpatialView
+      v-if="page === 'overview' && spatialEnabled"
+      :graph="s.graph"
+      :snapshot="s.snapshot"
+      :advisor="s.advisor"
+      :sources="s.sources"
+      namespace="all"
+      resource="all"
+      @unavailable="spatialUnavailable"
+    />
     <TopologyView
-      v-if="page === 'overview'"
+      v-else-if="page === 'overview'"
       :graph="s.graph"
       :snapshot="s.snapshot"
       :advisor="s.advisor"

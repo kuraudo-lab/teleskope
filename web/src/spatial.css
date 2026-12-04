@@ -1,0 +1,1236 @@
+#ui-root .spatial-view {
+  color-scheme: dark;
+  --bg: #0b1016;
+  --panel: #111923;
+  --line: #293442;
+  --muted: #93a3b4;
+  --text: #e7eef6;
+  --mint: #82e8cc;
+}
+#ui-root .spatial-view * {
+  box-sizing: border-box;
+}
+#ui-root .spatial-view {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  overflow: hidden;
+}
+#ui-root .spatial-view button,
+#ui-root .spatial-view input {
+  font: inherit;
+}
+#ui-root .spatial-view button {
+  cursor: pointer;
+  color: inherit;
+  border: 1px solid var(--line);
+  background: #17222e;
+  border-radius: 7px;
+  padding: 8px 12px;
+}
+#ui-root .spatial-view button:hover {
+  background: #253646;
+  border-color: #668090;
+}
+#ui-root .spatial-view button:focus-visible,
+#ui-root .spatial-view input:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: 3px;
+}
+#ui-root .spatial-view button.active {
+  background: #233c3c;
+  border-color: #5a9c8d;
+  color: #a3ffe2;
+}
+#ui-root .spatial-view header {
+  height: 68px;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 2;
+  background: #0e151e;
+}
+#ui-root .spatial-view .brand {
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#ui-root .spatial-view .logo {
+  width: 27px;
+  height: 27px;
+  border: 2px solid var(--mint);
+  border-radius: 50%;
+  position: relative;
+  transform: rotate(-35deg);
+}
+#ui-root .spatial-view .logo:after {
+  content: "";
+  position: absolute;
+  inset: 5px -6px;
+  border: 1px solid var(--mint);
+  border-radius: 50%;
+}
+#ui-root .spatial-view .nav {
+  color: var(--muted);
+  border-left: 1px solid var(--line);
+  padding-left: 26px;
+}
+#ui-root .spatial-view .nav b {
+  color: var(--text);
+  font-weight: 500;
+}
+#ui-root .spatial-view .badge {
+  font:
+    11px ui-monospace,
+    monospace;
+  letter-spacing: 1px;
+  padding: 5px 8px;
+  border: 1px solid #4a5140;
+  color: #c8d7a4;
+  border-radius: 4px;
+}
+#ui-root .spatial-view .header-right {
+  margin-left: auto;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+#ui-root .spatial-view .dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  background: var(--mint);
+  border-radius: 50%;
+  margin-right: 7px;
+}
+#ui-root .spatial-view .shell {
+  position: relative;
+  height: calc(100dvh - 68px);
+}
+#ui-root .spatial-view canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+#ui-root .spatial-view canvas:active {
+  cursor: grabbing;
+}
+#ui-root .spatial-view .panel {
+  position: absolute;
+  background: rgba(15, 23, 33, 0.96);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px #0003;
+}
+#ui-root .spatial-view .left {
+  top: 24px;
+  left: 24px;
+  width: 246px;
+  padding: 18px;
+}
+#ui-root .spatial-view .eyebrow {
+  font-size: 11px;
+  letter-spacing: 1.6px;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 600;
+}
+#ui-root .spatial-view h1 {
+  font-size: 22px;
+  letter-spacing: -0.6px;
+  margin: 4px 0 16px;
+  font-weight: 550;
+}
+#ui-root .spatial-view input {
+  width: 100%;
+  background: #0b121b;
+  border: 1px solid #344151;
+  color: var(--text);
+  padding: 10px 12px;
+  border-radius: 7px;
+}
+#ui-root .spatial-view input::placeholder {
+  color: #7f90a3;
+}
+#ui-root .spatial-view .section {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 18px;
+}
+#ui-root .spatial-view .ns {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  background: none;
+  border-color: transparent;
+  margin-top: 6px;
+  padding: 9px 8px;
+}
+#ui-root .spatial-view .ns .swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 3px;
+  margin-right: 10px;
+}
+#ui-root .spatial-view .ns span:last-child {
+  margin-left: auto;
+  color: var(--muted);
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#ui-root .spatial-view .small {
+  font-size: 12px;
+  color: var(--muted);
+}
+#ui-root .spatial-view .scope {
+  position: absolute;
+  top: 25px;
+  left: 300px;
+  right: 320px;
+  pointer-events: none;
+}
+#ui-root .spatial-view .scope button {
+  pointer-events: auto;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--muted);
+}
+#ui-root .spatial-view .scope strong {
+  font-weight: 500;
+  margin-left: 12px;
+}
+#ui-root .spatial-view .scope p {
+  margin: 7px 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+#ui-root .spatial-view .right {
+  right: 24px;
+  top: 24px;
+  width: 268px;
+  padding: 19px;
+}
+#ui-root .spatial-view .right h2 {
+  font-size: 20px;
+  letter-spacing: -0.5px;
+  line-height: 1.25;
+  margin: 10px 0;
+  overflow-wrap: anywhere;
+}
+#ui-root .spatial-view .right p {
+  color: var(--muted);
+  font-size: 13px;
+}
+#ui-root .spatial-view .stat {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 0;
+  font-size: 13px;
+}
+#ui-root .spatial-view .stat span {
+  color: var(--muted);
+}
+#ui-root .spatial-view .status {
+  display: inline-block;
+  font-size: 12px;
+  background: #183a30;
+  color: #9ee4c5;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+#ui-root .spatial-view .status.warn {
+  background: #443323;
+  color: #ffc48c;
+}
+#ui-root .spatial-view .relation {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 10px;
+  background: #16212e;
+  font-size: 13px;
+}
+#ui-root .spatial-view .relation small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+}
+#ui-root .spatial-view .primary {
+  background: #a1e6d3;
+  color: #112a26;
+  border-color: #a1e6d3;
+  width: 100%;
+  margin-top: 15px;
+  font-weight: 600;
+}
+#ui-root .spatial-view .primary:hover {
+  background: #c3f9e9;
+}
+#ui-root .spatial-view .close {
+  float: right;
+  border: 0;
+  background: none;
+  padding: 0 3px;
+  color: var(--muted);
+}
+#ui-root .spatial-view .toolbar {
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 8px;
+  white-space: nowrap;
+}
+#ui-root .spatial-view .toolbar button {
+  background: transparent;
+  border-color: transparent;
+}
+#ui-root .spatial-view .toolbar button.active {
+  background: #263f40;
+  border-color: #477568;
+}
+#ui-root .spatial-view .separator {
+  height: 24px;
+  width: 1px;
+  background: var(--line);
+  margin: 0 4px;
+}
+#ui-root .spatial-view #zoom {
+  width: 47px;
+  text-align: center;
+  color: var(--muted);
+  font:
+    12px ui-monospace,
+    monospace;
+}
+#ui-root .spatial-view .legend {
+  position: absolute;
+  left: 28px;
+  bottom: 31px;
+  line-height: 2;
+  color: var(--muted);
+  font-size: 12px;
+}
+#ui-root .spatial-view .legend i {
+  display: inline-block;
+  height: 7px;
+  width: 7px;
+  border-radius: 2px;
+  background: var(--c);
+  margin-right: 8px;
+}
+#ui-root .spatial-view .help {
+  position: absolute;
+  bottom: 90px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 12px;
+  color: #9aabba;
+  background: #101821c9;
+  padding: 5px 10px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+#ui-root .spatial-view .minimap {
+  right: 24px;
+  bottom: 28px;
+  width: 165px;
+  height: 116px;
+  padding: 10px;
+}
+#ui-root .spatial-view .minimap svg {
+  width: 100%;
+  height: 70px;
+}
+#ui-root .spatial-view .minimap .eyebrow {
+  font-size: 9px;
+}
+#ui-root .spatial-view .kbd {
+  border: 1px solid #45505d;
+  border-radius: 3px;
+  padding: 0 4px;
+  margin: 0 3px;
+}
+#ui-root .spatial-view .results {
+  max-height: 210px;
+  overflow: auto;
+}
+#ui-root .spatial-view .results button {
+  width: 100%;
+  text-align: left;
+  font-size: 12px;
+  margin-top: 5px;
+}
+#ui-root .spatial-view .notice {
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid #5a452f;
+  border-radius: 8px;
+  background: #30251b;
+  color: #f6c99b;
+  font-size: 12px;
+}
+#ui-root .spatial-view .intro-glyph {
+  width: 48px;
+  height: 48px;
+  margin: 16px 0;
+  border: 1px solid #568e82;
+  background: #1b3733;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  font-size: 25px;
+  color: var(--mint);
+}
+#ui-root .spatial-view .empty {
+  color: var(--muted);
+  padding: 12px 0;
+}
+#ui-root .spatial-view .mobile {
+  display: none;
+}
+@media (max-width: 1100px) {
+  #ui-root .spatial-view .left {
+    width: 208px;
+    left: 16px;
+  }
+  #ui-root .spatial-view .right {
+    width: 230px;
+    right: 16px;
+  }
+  #ui-root .spatial-view .scope {
+    left: 246px;
+    right: 260px;
+  }
+  #ui-root .spatial-view .legend {
+    display: none;
+  }
+  #ui-root .spatial-view .minimap {
+    display: none;
+  }
+  #ui-root .spatial-view .toolbar {
+    bottom: 18px;
+  }
+  #ui-root .spatial-view .header-right > span:last-child {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #ui-root .spatial-view header {
+    padding: 0 16px;
+    gap: 15px;
+  }
+  #ui-root .spatial-view .nav {
+    display: none;
+  }
+  #ui-root .spatial-view .left {
+    width: 175px;
+    top: 70px;
+    padding: 12px;
+  }
+  #ui-root .spatial-view .left .section {
+    margin-top: 10px;
+    padding-top: 10px;
+  }
+  #ui-root .spatial-view .scope {
+    left: 16px;
+    right: 16px;
+    top: 14px;
+  }
+  #ui-root .spatial-view .right {
+    top: auto;
+    bottom: 82px;
+    width: 210px;
+    max-height: 42vh;
+    overflow: auto;
+    padding: 12px;
+  }
+  #ui-root .spatial-view .right .intro-glyph {
+    display: none;
+  }
+  #ui-root .spatial-view .help {
+    display: none;
+  }
+  #ui-root .spatial-view .toolbar {
+    gap: 0;
+    padding: 5px;
+  }
+  #ui-root .spatial-view .toolbar button {
+    padding: 8px;
+  }
+  #ui-root .spatial-view .badge {
+    font-size: 9px;
+  }
+  #ui-root .spatial-view h1 {
+    font-size: 18px;
+  }
+  #ui-root .spatial-view .small {
+    font-size: 11px;
+  }
+}
+@media (max-width: 760px) {
+  #ui-root .spatial-view .mobile {
+    display: block;
+    position: absolute;
+    top: 80px;
+    left: 16px;
+    z-index: 3;
+  }
+  #ui-root .spatial-view .left {
+    display: none;
+    top: 126px;
+    max-height: 55vh;
+    overflow: auto;
+    width: 220px;
+    z-index: 3;
+  }
+  #ui-root .spatial-view .left.open {
+    display: block;
+  }
+  #ui-root .spatial-view .right:not(.selected) {
+    display: none;
+  }
+  #ui-root .spatial-view .right {
+    max-height: 38vh;
+    bottom: 78px;
+    z-index: 2;
+  }
+  #ui-root .spatial-view .toolbar {
+    width: calc(100% - 16px);
+    justify-content: center;
+  }
+  #ui-root .spatial-view .toolbar button {
+    font-size: 11px;
+    padding: 7px 5px;
+  }
+  #ui-root .spatial-view .toolbar .separator {
+    margin: 0 2px;
+  }
+  #ui-root .spatial-view #zoom {
+    width: 34px;
+    font-size: 10px;
+  }
+  #ui-root .spatial-view .scope p {
+    max-width: 95%;
+    font-size: 11px;
+  }
+}
+#ui-root .spatial-view .legend .shape {
+  vertical-align: middle;
+  position: relative;
+  width: 14px;
+  height: 14px;
+  background: none;
+  border: 1px solid var(--c);
+}
+#ui-root .spatial-view .legend .replicas {
+  width: 4px;
+  height: 12px;
+  border-radius: 4px;
+  box-shadow:
+    5px -3px 0 -1px var(--c),
+    10px 0 0 -1px var(--c);
+  margin-right: 18px;
+}
+#ui-root .spatial-view .legend .hub {
+  border-radius: 50%;
+  width: 11px;
+  height: 11px;
+  box-shadow:
+    0 -5px 0 -3px var(--c),
+    0 5px 0 -3px var(--c),
+    -5px 0 0 -3px var(--c),
+    5px 0 0 -3px var(--c);
+}
+#ui-root .spatial-view .legend .storage {
+  border-radius: 50% / 22%;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent 0 4px,
+    var(--c) 4px 5px
+  );
+}
+#ui-root .spatial-view .legend .capsule {
+  width: 9px;
+  height: 15px;
+  border-radius: 7px;
+  background: linear-gradient(
+    0deg,
+    transparent 45%,
+    var(--c) 46% 54%,
+    transparent 55%
+  );
+}
+
+#ui-root .spatial-view .right.selected {
+  width: 360px;
+  bottom: 24px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: none;
+}
+#ui-root .spatial-view .inspector-head {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+#ui-root .spatial-view .inspector-head h2 {
+  font-size: 22px;
+  margin: 8px 0;
+}
+#ui-root .spatial-view .inspector-head .identity {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+#ui-root .spatial-view .inspector-head .primary {
+  width: auto;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+#ui-root .spatial-view .inspector-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#ui-root .spatial-view .detail-nav {
+  display: flex;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  gap: 3px;
+  flex-shrink: 0;
+}
+#ui-root .spatial-view .detail-nav button {
+  padding: 7px 9px;
+  font-size: 12px;
+  border-color: transparent;
+  background: none;
+  flex: 1;
+}
+#ui-root .spatial-view .detail-nav button.active {
+  background: #263c3c;
+  color: #b8f6e3;
+}
+#ui-root .spatial-view .inspector-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px;
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: #405363 transparent;
+}
+#ui-root .spatial-view .inspector-body .section:first-child {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+#ui-root .spatial-view .inspector-foot {
+  padding: 10px 20px;
+  background: #101a24;
+  border-top: 1px solid var(--line);
+  font-size: 11px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+#ui-root .spatial-view .detail-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 10px;
+  display: flex;
+  justify-content: space-between;
+}
+#ui-root .spatial-view .detail-title small {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+#ui-root .spatial-view .metric-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+#ui-root .spatial-view .metric-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  background: #131f2b;
+}
+#ui-root .spatial-view .metric-card span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+#ui-root .spatial-view .metric-card strong {
+  font-size: 24px;
+  font-weight: 550;
+  letter-spacing: -0.7px;
+}
+#ui-root .spatial-view .metric-card strong small {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: #afbdcc;
+}
+#ui-root .spatial-view .metric-card svg {
+  width: 100%;
+  height: 30px;
+  display: block;
+  margin: 6px 0;
+}
+#ui-root .spatial-view .metric-card .metric-note {
+  font-size: 11px;
+}
+#ui-root .spatial-view .budget {
+  height: 4px;
+  background: #30404d;
+  margin: 9px 0;
+  border-radius: 3px;
+  overflow: hidden;
+}
+#ui-root .spatial-view .budget i {
+  display: block;
+  height: 100%;
+  background: var(--mint);
+}
+#ui-root .spatial-view .detail-grid {
+  margin: 0;
+}
+#ui-root .spatial-view .detail-grid > div {
+  display: grid;
+  grid-template-columns: 108px minmax(0, 1fr);
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid #25313d66;
+  font-size: 13px;
+}
+#ui-root .spatial-view .detail-grid dt {
+  color: var(--muted);
+}
+#ui-root .spatial-view .detail-grid dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+#ui-root .spatial-view .tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+#ui-root .spatial-view .tag-list code {
+  font:
+    11px ui-monospace,
+    monospace;
+  padding: 5px 7px;
+  border: 1px solid #344455;
+  border-radius: 5px;
+  color: #c4d7e7;
+  background: #172330;
+  overflow-wrap: anywhere;
+}
+#ui-root .spatial-view .condition {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 0;
+  font-size: 13px;
+}
+#ui-root .spatial-view .condition span:last-child {
+  color: #9ee4c5;
+  font-size: 12px;
+}
+#ui-root .spatial-view .condition.warning span:last-child {
+  color: #ffc48c;
+}
+#ui-root .spatial-view .finding {
+  border: 1px solid #795235;
+  background: #2b231d;
+  border-radius: 8px;
+  padding: 13px;
+  margin: 0 0 17px;
+}
+#ui-root .spatial-view .finding b {
+  color: #f6c99b;
+  font-size: 13px;
+}
+#ui-root .spatial-view .finding p {
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 7px 0;
+  color: #d5c1ad;
+}
+#ui-root .spatial-view .finding small {
+  font-size: 11px;
+  color: #bea48c;
+}
+#ui-root .spatial-view .finding button {
+  font-size: 12px;
+  margin-top: 10px;
+  background: #473223;
+  border-color: #745238;
+}
+#ui-root .spatial-view .event {
+  position: relative;
+  border-left: 1px solid #405465;
+  padding: 0 0 22px 17px;
+  margin-left: 4px;
+}
+#ui-root .spatial-view .event:before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--mint);
+}
+#ui-root .spatial-view .event.warning:before {
+  background: #ffb275;
+}
+#ui-root .spatial-view .event b {
+  font-size: 13px;
+  font-weight: 500;
+}
+#ui-root .spatial-view .event time {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin: 3px 0;
+}
+#ui-root .spatial-view .event p {
+  font-size: 12px;
+  margin: 7px 0 0;
+}
+#ui-root .spatial-view .event.warning b {
+  color: #ffc48c;
+}
+#ui-root .spatial-view .relation .relation-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 5px;
+}
+#ui-root .spatial-view .relation .relation-meta small {
+  font-size: 11px;
+}
+#ui-root .spatial-view .source-note {
+  padding: 10px 12px;
+  border: 1px dashed #385062;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #9aafc0;
+}
+#ui-root .spatial-view .right.selected ~ .minimap {
+  display: none;
+}
+#ui-root .spatial-view .right.selected ~ .toolbar {
+  left: 47%;
+}
+#ui-root .spatial-view .section h3 {
+  font-size: 13px;
+  margin: 0 0 10px;
+}
+#ui-root .spatial-view .scope {
+  right: 405px;
+}
+@media (max-width: 1100px) {
+  #ui-root .spatial-view .right.selected {
+    width: 320px;
+    right: 12px;
+  }
+  #ui-root .spatial-view .scope {
+    right: 345px;
+  }
+  #ui-root .spatial-view .inspector-head,
+  #ui-root .spatial-view .inspector-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+@media (max-width: 760px) {
+  #ui-root .spatial-view .right.selected {
+    width: calc(100% - 24px);
+    right: 12px;
+    bottom: 74px;
+    top: auto;
+    height: 52vh;
+    max-height: 52vh;
+  }
+  #ui-root .spatial-view .inspector-head {
+    padding: 12px 16px;
+  }
+  #ui-root .spatial-view .inspector-head h2 {
+    font-size: 18px;
+    margin: 4px 0;
+  }
+  #ui-root .spatial-view .inspector-head .identity {
+    margin-bottom: 8px;
+  }
+  #ui-root .spatial-view .inspector-body {
+    padding: 14px 16px;
+  }
+  #ui-root .spatial-view .inspector-foot {
+    font-size: 10px;
+    padding: 7px 16px;
+  }
+  #ui-root .spatial-view .right.selected ~ .toolbar {
+    left: 50%;
+  }
+  #ui-root .spatial-view .scope {
+    right: 16px;
+  }
+  #ui-root .spatial-view .detail-nav {
+    padding: 5px 10px;
+  }
+}
+
+/* Isolate the experimental workspace from the report's legacy global styles. */
+#ui-root .spatial-view {
+  position: relative;
+  height: calc(100dvh - 150px);
+  min-height: 620px;
+  overflow: hidden;
+  color-scheme: dark;
+  background: #0b1016;
+  color: #e7eef6;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+#ui-root .spatial-view aside {
+  height: auto;
+  backdrop-filter: none;
+}
+#ui-root .spatial-view .section {
+  display: block;
+}
+#ui-root .spatial-view nav button {
+  width: auto;
+  display: block;
+  text-align: center;
+}
+#ui-root .spatial-view button {
+  letter-spacing: normal;
+  line-height: 1.5;
+}
+#ui-root .spatial-view .left {
+  max-height: calc(100% - 130px);
+  overflow-y: auto;
+}
+#ui-root .spatial-view #namespaces {
+  max-height: 180px;
+  overflow-y: auto;
+}
+#ui-root .spatial-view .stat {
+  align-items: center;
+}
+#ui-root .spatial-view .legend {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+#ui-root .spatial-view .source-note {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+#ui-root .spatial-view .inspector-foot {
+  overflow-wrap: anywhere;
+}
+#ui-root .spatial-view .scope {
+  max-height: 82px;
+  overflow: hidden;
+}
+#ui-root .spatial-view .scope .badge {
+  display: inline-block;
+  margin-bottom: 5px;
+}
+#ui-root .spatial-view .spatial-message {
+  position: absolute;
+  left: 50%;
+  top: 120px;
+  transform: translateX(-50%);
+  max-width: 350px;
+  background: #192b37;
+  border-radius: 8px;
+  padding: 12px;
+  color: #d6e6f1;
+}
+#ui-root .spatial-view .spatial-message:empty {
+  display: none;
+}
+#ui-root .spatial-view .metric-card strong {
+  font-size: 20px;
+}
+#ui-root .spatial-view .right:not(.selected) {
+  max-height: calc(100% - 175px);
+  overflow: auto;
+}
+#ui-root .spatial-view .detail-grid dd {
+  font-size: 12px;
+}
+#ui-root .spatial-view .scope button {
+  display: inline;
+  width: auto;
+}
+#ui-root .spatial-view .right .detail-nav {
+  display: flex;
+}
+#ui-root .spatial-view .right .detail-nav button {
+  margin: 0;
+}
+#ui-root .spatial-view .metric-note {
+  overflow-wrap: anywhere;
+}
+#ui-root .spatial-view .status:not(.warn) {
+  background: #243744;
+  color: #cadde9;
+}
+@media (max-width: 760px) {
+  #ui-root .spatial-view {
+    height: calc(100dvh - 200px);
+    min-height: 620px;
+  }
+  #ui-root .spatial-view .right.selected {
+    height: 52%;
+    max-height: 52%;
+  }
+  #ui-root .spatial-view .left {
+    max-height: 55%;
+  }
+  #ui-root .spatial-view .scope {
+    max-height: 115px;
+  }
+  #ui-root .spatial-view .mobile {
+    top: 120px;
+  }
+  #ui-root .spatial-view .left {
+    top: 160px;
+  }
+}
+
+#ui-root .spatial-view .stat {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+  padding: 8px 0;
+  box-shadow: none;
+}
+#ui-root .spatial-view .stat span {
+  text-transform: none;
+  font-size: 13px;
+  letter-spacing: normal;
+}
+#ui-root .spatial-view .legend {
+  display: block;
+  line-height: 2;
+}
+#ui-root .spatial-view .panel h3 {
+  padding: 0;
+  background: none;
+  border: 0;
+  line-height: 1.5;
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+#ui-root .spatial-view .section {
+  min-height: 0;
+  margin-bottom: 0;
+  border-radius: 0;
+  background: none;
+}
+#ui-root .spatial-view .toolbar {
+  flex-wrap: nowrap;
+  min-height: 0;
+  margin: 0;
+}
+#ui-root .spatial-view .panel {
+  color: var(--text);
+}
+/* Publication updates restore scroll explicitly, without browser anchor shifts. */
+#ui-root .spatial-view .inspector-body {
+  overflow-anchor: none;
+}
+#ui-root .spatial-view .inspector-body {
+  display: block;
+}
+#ui-root .spatial-view .browse-resources {
+  font-size: 12px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  padding: 7px 0;
+  text-align: left;
+}
+
+/* Experimental mode owns the entire page shell, matching the approved mock. */
+#ui-root .shell.spatial-shell {
+  display: block;
+  width: 100%;
+  height: 100dvh;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+  background: #0b1016;
+  color: #e7eef6;
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+#ui-root .spatial-shell .spatial-topbar {
+  box-sizing: border-box;
+  height: 68px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 30px;
+  padding: 0 24px;
+  margin: 0;
+  border: 0;
+  border-bottom: 1px solid #293442;
+  border-radius: 0;
+  position: relative;
+  z-index: 2;
+  background: #0e151e;
+  box-shadow: none;
+}
+#ui-root .spatial-shell .spatial-brand {
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+#ui-root .spatial-shell .spatial-logo {
+  display: block;
+  box-sizing: border-box;
+  width: 27px;
+  height: 27px;
+  border: 2px solid #82e8cc;
+  border-radius: 50%;
+  position: relative;
+  transform: rotate(-35deg);
+}
+#ui-root .spatial-shell .spatial-logo:after {
+  content: "";
+  position: absolute;
+  inset: 5px -6px;
+  border: 1px solid #82e8cc;
+  border-radius: 50%;
+}
+#ui-root .spatial-shell .spatial-breadcrumb {
+  color: #93a3b4;
+  border-left: 1px solid #293442;
+  padding-left: 26px;
+  white-space: nowrap;
+}
+#ui-root .spatial-shell .spatial-breadcrumb span {
+  margin: 0 16px;
+  color: #4e5d6d;
+}
+#ui-root .spatial-shell .spatial-breadcrumb b {
+  color: #e7eef6;
+  font-weight: 500;
+}
+#ui-root .spatial-shell .spatial-header-right {
+  margin-left: auto;
+  color: #93a3b4;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  white-space: nowrap;
+}
+#ui-root .spatial-shell .spatial-experimental {
+  font:
+    11px ui-monospace,
+    monospace;
+  letter-spacing: 1px;
+  padding: 5px 8px;
+  border: 1px solid #4a5140;
+  color: #c8d7a4;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+#ui-root .spatial-shell .spatial-experimental:hover {
+  background: #27352c;
+  border-color: #82e8cc;
+}
+#ui-root .spatial-shell .spatial-experimental:focus-visible {
+  outline: 2px solid #82e8cc;
+  outline-offset: 3px;
+}
+#ui-root .spatial-shell .spatial-view {
+  height: calc(100dvh - 68px);
+  min-height: 0;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+}
+#ui-root .spatial-shell > .error {
+  position: absolute;
+  top: 70px;
+  left: 300px;
+  right: 390px;
+  z-index: 4;
+  background: #392727;
+  padding: 10px;
+  border-radius: 6px;
+}
+@media (max-width: 1100px) {
+  #ui-root .spatial-shell .spatial-header-right > span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  #ui-root .spatial-shell .spatial-topbar {
+    padding: 0 16px;
+    gap: 15px;
+  }
+  #ui-root .spatial-shell .spatial-breadcrumb {
+    display: none;
+  }
+  #ui-root .spatial-shell .spatial-experimental {
+    font-size: 9px;
+  }
+  #ui-root .spatial-shell .spatial-view {
+    height: calc(100dvh - 68px);
+    min-height: 0;
+  }
+  #ui-root .spatial-shell > .error {
+    left: 16px;
+    right: 16px;
+  }
+}

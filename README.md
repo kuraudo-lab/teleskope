@@ -252,6 +252,11 @@ using `go run ./scripts/demo -serve` (localhost:8091).
 
 ## Live inventory
 
+The Overview toolbar also offers **Enable spatial (experimental)** for the
+2.5D resource explorer. It is off by default; click **EXPERIMENTAL · ON** in
+the spatial header to switch back immediately. See [experimental spatial explorer](docs/experimental-spatial-view.md)
+for controls, data coverage, and rollout limits.
+
 Run a local web server with the same embedded UI as the offline report:
 
 ```sh
