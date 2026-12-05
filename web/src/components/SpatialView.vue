@@ -44,9 +44,10 @@ onUnmounted(() => renderer?.dispose());
   <div class="spatial-view" ref="root" data-testid="spatial-view">
     <canvas
       id="world"
-      aria-label="Spatial resource map. Use the resource navigator to select nodes, arrow keys to pan, plus and minus to zoom, Q and E to rotate."
+      aria-label="Spatial resource map. Select a namespace to expand it. Use the resource navigator to select resources, arrow keys to pan, plus and minus to zoom, Q and E to rotate."
       tabindex="0"
     ></canvas>
+    <canvas id="spatial-effects" aria-hidden="true"></canvas>
     <button id="mobile-nav" class="mobile" aria-expanded="false">
       Resources
     </button>
@@ -77,7 +78,8 @@ onUnmounted(() => renderer?.dispose());
           <span>Only resources with issues</span>
         </button>
         <p class="small">
-          Zoom closer to reveal pods and supporting resources.
+          Zoom through namespaces, workloads, then Pods and supporting
+          resources. Select a namespace to expand it.
         </p>
       </div>
       <div class="section small">
@@ -89,9 +91,7 @@ onUnmounted(() => renderer?.dispose());
     <div class="scope">
       <button id="breadcrumb">Cluster</button
       ><strong id="crumb">/ All namespaces</strong>
-      <p id="level">
-        CLUSTER VIEW · Select a resource to reveal its relationships
-      </p>
+      <p id="level">NAMESPACE VIEW · Select a namespace to expand</p>
     </div>
     <aside class="panel right" id="inspector" aria-live="polite"></aside>
     <div id="spatial-message" class="spatial-message" role="status"></div>
@@ -118,6 +118,12 @@ onUnmounted(() => renderer?.dispose());
       ><span id="zoom">100%</span
       ><button id="plus" aria-label="Zoom in">+</button
       ><span class="separator"></span
+      ><button
+        id="motion"
+        aria-pressed="true"
+        title="Animate level transitions and relationship direction cues, not traffic"
+      >
+        Motion</button
       ><button id="rotate" aria-label="Rotate view">↻</button
       ><button id="home">Fit all</button
       ><button id="back" aria-label="Previous selected resource" disabled>

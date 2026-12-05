@@ -238,6 +238,8 @@ export function buildSpatialModel(input: SpatialInput) {
     depth: s.depth,
     color: ["#79d6be", "#91a9ec", "#b49cd9"][i % 3],
     desc: `${nodes.filter((n) => n.ns === s.ns).length} resources`,
+    count: nodes.filter((n) => n.ns === s.ns).length,
+    issues: nodes.filter((n) => n.ns === s.ns && n.issue).length,
   }));
   spaces.forEach((space, i) => {
     const group = nodes
@@ -246,11 +248,22 @@ export function buildSpatialModel(input: SpatialInput) {
         (a, b) =>
           Number(b.primary) - Number(a.primary) || a.id.localeCompare(b.id),
       );
+    // Primary resources occupy the center revealed when zooming into the
+    // namespace miniature; supporting resources fill outward at detail level.
+    // Positions never change merely because the camera crosses a threshold.
+    const slots = Array.from(
+      { length: sizes[i].cols * sizes[i].rows },
+      (_, j) => ({
+        x: ((j % sizes[i].cols) - (sizes[i].cols - 1) / 2) * 100,
+        z: (Math.floor(j / sizes[i].cols) - (sizes[i].rows - 1) / 2) * 95,
+      }),
+    ).sort(
+      (a, b) =>
+        a.x ** 2 + a.z ** 2 - b.x ** 2 - b.z ** 2 || a.z - b.z || a.x - b.x,
+    );
     group.forEach((n, j) => {
-      n.x = space.x + ((j % sizes[i].cols) - (sizes[i].cols - 1) / 2) * 100;
-      n.z =
-        space.z +
-        (Math.floor(j / sizes[i].cols) - (sizes[i].rows - 1) / 2) * 95;
+      n.x = space.x + slots[j].x;
+      n.z = space.z + slots[j].z;
     });
   });
   return { nodes, edges, spaces, byId };

@@ -1,4 +1,6 @@
 import { test, expect } from "@playwright/test";
+import { pathToFileURL } from "node:url";
+import { resolve } from "node:path";
 
 const enable = async (page: import("@playwright/test").Page) => {
   await page.locator("#experimentalSpatial").click();
@@ -189,4 +191,267 @@ test("unsupported canvas falls back without trapping users in the experiment", a
   );
   await page.reload();
   await expect(page.locator("#topologySvg")).toBeVisible();
+});
+
+test("relationship motion uses an isolated layer and respects pause and reduced motion", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await enable(page);
+  const scene = page.locator(".spatial-view");
+  await expect(scene).toHaveAttribute("data-motion-state", "idle");
+  await select(page);
+  await expect(scene).toHaveAttribute("data-motion-state", "running");
+  await expect(page.locator(".spatial-view #zoom")).toHaveText("155%");
+  await page.waitForTimeout(400);
+  const base = await page
+    .locator("#world")
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const effect = await page
+    .locator("#spatial-effects")
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await page.waitForTimeout(350);
+  expect(
+    await page
+      .locator("#world")
+      .evaluate((c: HTMLCanvasElement) => c.toDataURL()),
+  ).toBe(base);
+  expect(
+    await page
+      .locator("#spatial-effects")
+      .evaluate((c: HTMLCanvasElement) => c.toDataURL()),
+  ).not.toBe(effect);
+  await page.locator("#motion").click();
+  await expect(scene).toHaveAttribute("data-motion-state", "paused");
+  const paused = await scene.getAttribute("data-motion-frame");
+  await page.waitForTimeout(150);
+  await expect(scene).toHaveAttribute("data-motion-frame", paused!);
+  await page.locator("#motion").click();
+  await expect(scene).toHaveAttribute("data-motion-state", "running");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(scene).toHaveAttribute("data-motion-state", "reduced");
+  await expect(page.locator("#motion")).toBeDisabled();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await expect(scene).toHaveAttribute("data-motion-state", "running");
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  await expect(scene).toHaveAttribute("data-motion-state", "idle");
+  await expect(scene).toHaveAttribute("data-visible-edges", "0");
+  await select(page);
+  await page.waitForTimeout(450);
+  const detached = await scene.elementHandle();
+  await page.locator("#experimentalSpatial").click();
+  const stopped = await detached!.getAttribute("data-motion-frame");
+  await page.waitForTimeout(150);
+  expect(await detached!.getAttribute("data-motion-frame")).toBe(stopped);
+  expect(errors).toEqual([]);
+});
+
+test("semantic zoom collapses to namespaces and reveals workloads then Pods", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await enable(page);
+  const scene = page.locator(".spatial-view");
+  await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
+  await expect(scene).toHaveAttribute("data-visible-nodes", "0");
+  expect(
+    Number(await scene.getAttribute("data-visible-namespaces")),
+  ).toBeGreaterThan(0);
+  await page.locator('[data-ns="kube-system"]').click();
+  await expect(scene).toHaveAttribute("data-zoom-level", "resources");
+  expect(
+    Number(await scene.getAttribute("data-visible-nodes")),
+  ).toBeGreaterThan(0);
+  await expect(scene).toHaveAttribute("data-visible-pods", "0");
+  // Search is independent of level and jumps straight to a hidden Pod.
+  await select(page, "coredns", "Pod");
+  await expect(scene).toHaveAttribute("data-zoom-level", "details");
+  expect(Number(await scene.getAttribute("data-visible-pods"))).toBeGreaterThan(
+    0,
+  );
+  const selected = await scene.getAttribute("data-selected");
+  for (let i = 0; i < 5; i++) {
+    await page.locator("#minus").click();
+    await page.waitForTimeout(30);
+  }
+  await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
+  await expect(scene).toHaveAttribute("data-visible-nodes", "0");
+  await expect(scene).toHaveAttribute("data-visible-edges", "0");
+  await expect(scene).toHaveAttribute("data-selected", selected!);
+  await expect(page.locator("#inspector.selected")).toBeVisible();
+  await page.locator("#spatial-focus").click();
+  await expect(scene).toHaveAttribute("data-zoom-level", "details");
+  await expect(scene).toHaveAttribute("data-selected", selected!);
+  await page.locator("#home").click();
+  await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
+  await expect(scene).toHaveAttribute("data-visible-nodes", "0");
+});
+
+test("large graphs keep a viewport-wide grid at distant zoom, pan, orbit and resize", async ({
+  page,
+}, testInfo) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto(pathToFileURL(resolve(".fixtures/large.html")).href);
+  await enable(page);
+  const scene = page.locator(".spatial-view");
+  await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
+  await expect(scene).toHaveAttribute("data-visible-nodes", "0");
+  await page.screenshot({ path: testInfo.outputPath("large-namespaces.png") });
+  const canvasBox = (await page.locator("#world").boundingBox())!;
+  const center = {
+    x: canvasBox.x + canvasBox.width / 2,
+    y: canvasBox.y + canvasBox.height * 0.49,
+  };
+  // The single namespace in this fixture is centered; exercise the model's
+  // actual hit target, not just its alternative navigator button.
+  await page.mouse.click(center.x, center.y);
+  await expect(scene).toHaveAttribute("data-zoom-level", "resources");
+  expect(
+    Number(await scene.getAttribute("data-visible-nodes")),
+  ).toBeGreaterThan(0);
+  await page.locator("#home").click();
+  await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
+  const initialZoom =
+    parseFloat((await page.locator("#zoom").textContent())!) / 100;
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.wheel(0, -Math.log(0.9 / initialZoom) / 0.0015);
+  await expect(scene).toHaveAttribute("data-zoom-level", "resources");
+  expect(
+    Number(await scene.getAttribute("data-visible-nodes")),
+  ).toBeGreaterThan(0);
+  await expect(scene).toHaveAttribute("data-visible-pods", "0");
+  await page.screenshot({ path: testInfo.outputPath("large-workloads.png") });
+  // Move the scene well beyond the old +/-1000 world-unit grid, then sample
+  // the real canvas at all four corners: each must still contain grid strokes.
+  await page.locator("#world").evaluate((c) => {
+    c.dispatchEvent(
+      new WheelEvent("wheel", {
+        deltaY: 10000,
+        clientX: 700,
+        clientY: 500,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    for (let i = 0; i < 100; i++)
+      c.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
+      );
+  });
+  const cornersHaveGrid = async () => {
+    const counts = await page
+      .locator("#world")
+      .evaluate((c: HTMLCanvasElement) => {
+        const ctx = c.getContext("2d")!;
+        return [
+          [0, 0],
+          [c.width - 100, 0],
+          [0, c.height - 100],
+          [c.width - 100, c.height - 100],
+        ].map(([x, y]) => {
+          const pixels = ctx.getImageData(x, y, 100, 100).data;
+          let painted = 0;
+          for (let i = 3; i < pixels.length; i += 4)
+            if (pixels[i] > 0) painted++;
+          return painted;
+        });
+      });
+    counts.forEach((n) => expect(n).toBeGreaterThan(30));
+  };
+  await cornersHaveGrid();
+  await page.locator("#rotate").click();
+  await page.waitForTimeout(50);
+  await cornersHaveGrid();
+  await page.locator("#top").click();
+  await page.waitForTimeout(50);
+  await cornersHaveGrid();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(100);
+  await cornersHaveGrid();
+});
+
+test("level morph is visible, reversible, finite and respects motion controls", async ({
+  page,
+}, testInfo) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await enable(page);
+  const scene = page.locator(".spatial-view");
+  await page.waitForTimeout(450);
+  const zoomTo = async (zoom: number) =>
+    page.locator("#world").evaluate((canvas, target) => {
+      const current =
+        parseFloat(
+          document.querySelector(".spatial-view #zoom")!.textContent!,
+        ) / 100;
+      const rect = canvas.getBoundingClientRect();
+      canvas.dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaY: -Math.log(target / current) / 0.0015,
+          clientX: rect.x + rect.width / 2,
+          clientY: rect.y + rect.height * 0.49,
+          cancelable: true,
+        }),
+      );
+    }, zoom);
+  await zoomTo(0.9);
+  await expect(scene).toHaveAttribute("data-morph-state", "running");
+  await page.waitForTimeout(140);
+  const opening = Number(await scene.getAttribute("data-morph-expansion"));
+  expect(opening).toBeGreaterThan(0);
+  expect(opening).toBeLessThan(1);
+  const before = await page
+    .locator("#world")
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await page.screenshot({
+    path: testInfo.outputPath("namespace-unfolding.png"),
+  });
+  await zoomTo(0.5);
+  expect(
+    Number(await scene.getAttribute("data-morph-expansion")),
+  ).toBeGreaterThan(0);
+  await expect(scene).toHaveAttribute("data-morph-state", "settled");
+  await expect(scene).toHaveAttribute("data-visible-nodes", "0");
+  await zoomTo(1.6);
+  await expect(scene).toHaveAttribute("data-morph-state", "running");
+  await expect(scene).toHaveAttribute("data-morph-state", "settled");
+  expect(
+    await page
+      .locator("#world")
+      .evaluate((c: HTMLCanvasElement) => c.toDataURL()),
+  ).not.toBe(before);
+  const settled = await page
+    .locator("#world")
+    .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  await page.waitForTimeout(150);
+  expect(
+    await page
+      .locator("#world")
+      .evaluate((c: HTMLCanvasElement) => c.toDataURL()),
+  ).toBe(settled);
+  await zoomTo(0.5);
+  await expect(scene).toHaveAttribute("data-morph-state", "running");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(scene).toHaveAttribute("data-morph-state", "settled");
+  await expect(scene).toHaveAttribute("data-morph-expansion", "0.0000");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.locator("#motion").click();
+  await zoomTo(0.9);
+  await expect(scene).toHaveAttribute("data-morph-state", "settled");
+  await expect(scene).toHaveAttribute("data-morph-expansion", "1.0000");
+  await page.locator("#motion").click();
+  await zoomTo(0.5);
+  await expect(scene).toHaveAttribute("data-morph-state", "running");
+  const detached = await scene.elementHandle();
+  await page.locator("#experimentalSpatial").click();
+  const stopped = await detached!.getAttribute("data-morph-expansion");
+  await page.waitForTimeout(150);
+  expect(await detached!.getAttribute("data-morph-expansion")).toBe(stopped);
+  expect(errors).toEqual([]);
 });

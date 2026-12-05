@@ -1,5 +1,14 @@
 import { buildSpatialModel, matchesResource } from "./spatial-model";
 import { spatialDetails } from "./spatial-details";
+import { spatialGrid, spatialLevel, MIN_SPATIAL_ZOOM } from "./spatial-camera";
+import { createSpatialMorph, spatialPose } from "./spatial-morph";
+import {
+  createSpatialArt,
+  edgeGeometry,
+  drawRelationship,
+  drawDirectionCue,
+  drawNamespace,
+} from "./spatial-art.js";
 import { esc } from "./format.js";
 
 /** Canvas and DOM ownership is confined to this mounted view. No global listeners. */
@@ -13,21 +22,28 @@ export function createSpatialRenderer(root, initial) {
     edges = [],
     spaces = [],
     byId = new Map(),
+    spaceByName = new Map(),
+    owners = new Map(),
     neighbors = new Set();
-  let camera = { angle: -0.52, tilt: 0.6, zoom: 1, px: 0, py: 0 },
+  let camera = { angle: -0.52, tilt: 0.6, zoom: 0.55, px: 0, py: 0 },
     selected = null,
     history = [],
     onlyIssues = false,
     nsFilter = null,
     hit = [],
+    namespaceHit = [],
+    level = "namespaces",
     w = 0,
     h = 0,
     drag = null,
     notice = "",
     browseAll = false,
     disposed = false;
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   let anim = 0;
+  const morph = createSpatialMorph();
+  let morphFrame = 0;
+  let morphState = { expansion: 0, detail: 0, active: false };
   function project(x, y, z) {
     const c = Math.cos(camera.angle),
       s = Math.sin(camera.angle),
@@ -70,6 +86,7 @@ export function createSpatialRenderer(root, initial) {
     ctx.fillText(str, x, y);
   }
   function visible(n) {
+    if (morphState.expansion === 0) return false;
     // Traversing an explicit edge can cross the overview filters. Keep the
     // selected object and its immediate context visible in that case.
     if (n.id === selected || neighbors.has(n.id)) return true;
@@ -77,210 +94,65 @@ export function createSpatialRenderer(root, initial) {
       matchesResource(n, input.resource) &&
       (input.namespace === "all" || n.ns === input.namespace) &&
       (nsFilter === null || n.ns === nsFilter) &&
-      (!onlyIssues || n.issue) &&
-      (input.resource !== "all" || n.primary || camera.zoom > 1.25)
+      (!onlyIssues || n.issue)
     );
   }
-  // Resource silhouettes are built in world coordinates, so orbit and top view
-  // preserve their volume. Shapes describe kinds, not replica or traffic counts.
-  function tint(hex, factor) {
-    const rgb = hex
-      .match(/[a-f0-9]{2}/gi)
-      .map((v) => Math.min(255, Math.round(parseInt(v, 16) * factor)));
-    return "#" + rgb.map((v) => v.toString(16).padStart(2, "0")).join("");
+  const art = createSpatialArt(ctx, project, camera);
+  const effects = $("#spatial-effects"),
+    fx = effects.getContext("2d");
+  if (!fx) throw new Error("Canvas effects are unavailable");
+  let paths = [],
+    motionEnabled = true,
+    motionFrame = 0,
+    lastMotionTime = 0,
+    inView = true,
+    motionTicks = 0;
+  const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
+  function paintMotion(time) {
+    fx.clearRect(0, 0, w, h);
+    paths.forEach((p) => drawDirectionCue(fx, p, time));
   }
-  function ring(x, y, z, r, color, width = 1) {
-    const pts = Array.from({ length: 41 }, (_, i) => {
-      const a = (i / 40) * Math.PI * 2;
-      return project(x + Math.cos(a) * r, y, z + Math.sin(a) * r);
-    });
-    ctx.beginPath();
-    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-    ctx.strokeStyle = color;
-    ctx.lineWidth = width;
-    ctx.stroke();
-  }
-  function lathe(x, y, z, profile, color) {
-    const segments = camera.zoom < 0.5 ? 8 : 24,
-      faces = [];
-    for (let j = 0; j < profile.length - 1; j++)
-      for (let i = 0; i < segments; i++) {
-        const a = (i / segments) * Math.PI * 2,
-          b = ((i + 1) / segments) * Math.PI * 2;
-        const [ya, ra] = profile[j],
-          [yb, rb] = profile[j + 1];
-        const vertices = [
-          [a, ya, ra],
-          [b, ya, ra],
-          [b, yb, rb],
-          [a, yb, rb],
-        ].map(([angle, dy, r]) =>
-          project(x + Math.cos(angle) * r, y + dy, z + Math.sin(angle) * r),
-        );
-        const light =
-          0.48 + (0.43 * (Math.cos(a + camera.angle - 2.2) + 1)) / 2;
-        faces.push({
-          vertices,
-          depth: vertices.reduce((sum, v) => sum + v.depth, 0) / 4,
-          fill: tint(color, light),
-        });
-      }
-    faces
-      .sort((a, b) => a.depth - b.depth)
-      .forEach((f) => poly(f.vertices, f.fill));
-    const [top, r] = profile[profile.length - 1];
-    if (r > 0) {
-      poly(
-        Array.from({ length: segments }, (_, i) => {
-          const a = (i / segments) * Math.PI * 2;
-          return project(x + Math.cos(a) * r, y + top, z + Math.sin(a) * r);
-        }),
-        tint(color, 1.08),
-      );
-      ring(x, y + top, z, r, color + "c0");
-    }
-  }
-  function capsule(x, y, z, r, height, color) {
-    lathe(
-      x,
-      y,
-      z,
-      [
-        [0, 0],
-        [1, r * 0.65],
-        [3, r],
-        [height - 3, r],
-        [height - 1, r * 0.65],
-        [height, 0],
-      ],
-      color,
+  function syncMotion() {
+    cancelAnimationFrame(motionFrame);
+    motionFrame = 0;
+    const state = disposed
+      ? "disposed"
+      : motionQuery.matches
+        ? "reduced"
+        : !motionEnabled
+          ? "paused"
+          : document.hidden || !inView
+            ? "hidden"
+            : morphState.active
+              ? "transitioning"
+              : !paths.length
+                ? "idle"
+                : "running";
+    root.dataset.motionState = state;
+    $("#motion").setAttribute(
+      "aria-pressed",
+      String(motionEnabled && !motionQuery.matches),
     );
-  }
-  function drawResource(n) {
-    const { x, y, z, shape: kind } = n,
-      c = n.color;
-    // Grounding halo retains a common selection anchor across silhouettes.
-    ring(x, y - 2, z, kind === "Pod" ? 10 : 26, c + "35");
-    if (kind === "StatefulSet") {
-      // Persistent storage: three rounded disk layers with readable seams.
-      for (let j = 0; j < 3; j++) {
-        lathe(
-          x,
-          y + j * 10,
-          z,
-          [
-            [0, 16],
-            [2, 18],
-            [7, 18],
-            [9, 16],
-          ],
-          c,
-        );
-        ring(x, y + j * 10 + 8, z, 17, c + "b0");
+    $("#motion").disabled = motionQuery.matches;
+    $("#motion").textContent =
+      motionQuery.matches || !motionEnabled ? "Motion off" : "Motion";
+    fx.clearRect(0, 0, w, h);
+    if (state !== "running") return;
+    function tick(time) {
+      if (disposed) return;
+      if (time - lastMotionTime >= 1000 / 30) {
+        paintMotion(time);
+        lastMotionTime = time;
+        root.dataset.motionFrame = String(++motionTicks);
       }
-      ring(x, y + 29, z, 10, "#eee1ff", 1.2);
-      const light = project(x - 7, y + 25, z + 16);
-      ctx.fillStyle = "#e8dbff";
-      ctx.beginPath();
-      ctx.arc(light.x, light.y, 1.6 * camera.zoom, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (kind === "Service") {
-      // Network hub: radial ports make this distinct even directly overhead.
-      const ports = Array.from({ length: 4 }, (_, i) => {
-        const a = (i * Math.PI) / 2 + Math.PI / 4;
-        return { x: x + Math.cos(a) * 25, z: z + Math.sin(a) * 25 };
-      });
-      ports.forEach((p) => {
-        line(
-          project(x, y + 7, z),
-          project(p.x, y + 7, p.z),
-          tint(c, 0.55),
-          5 * camera.zoom,
-        );
-        line(
-          project(x, y + 8, z),
-          project(p.x, y + 8, p.z),
-          c,
-          1.2 * camera.zoom,
-        );
-      });
-      [...ports.map((p) => ({ ...p, hub: false })), { x, z, hub: true }]
-        .sort((a, b) => project(a.x, y, a.z).depth - project(b.x, y, b.z).depth)
-        .forEach((p) => {
-          if (p.hub) {
-            lathe(
-              x,
-              y,
-              z,
-              [
-                [0, 12],
-                [3, 15],
-                [15, 15],
-                [19, 11],
-              ],
-              c,
-            );
-            ring(x, y + 20, z, 6, "#d7e4ff", 1.4);
-          } else
-            lathe(
-              p.x,
-              y + 3,
-              p.z,
-              [
-                [0, 4],
-                [2, 6],
-                [7, 6],
-                [9, 4],
-              ],
-              c,
-            );
-        });
-    } else if (kind === "Deployment") {
-      // Replica group: a small platform supporting three independent units.
-      lathe(
-        x,
-        y,
-        z,
-        [
-          [0, 20],
-          [3, 22],
-          [5, 20],
-        ],
-        tint(c, 0.65),
-      );
-      const units = [
-        { x: x - 10, z: z + 6 },
-        { x: x + 10, z: z + 6 },
-        { x, z: z - 10 },
-      ];
-      units
-        .sort((a, b) => project(a.x, y, a.z).depth - project(b.x, y, b.z).depth)
-        .forEach((p) => {
-          capsule(p.x, y + 5, p.z, 6.5, 25, c);
-          ring(p.x, y + 23, p.z, 6.5, "#c5ffed", 1.3);
-        });
-    } else if (kind === "Pod") {
-      // Pod: one enclosed runtime capsule, with a luminous equatorial seam.
-      capsule(x, y, z, 7, 19, c);
-      ring(x, y + 9, z, 7, "#fff1bc", 1.2);
-    } else {
-      lathe(
-        x,
-        y,
-        z,
-        [
-          [0, 14],
-          [5, 20],
-          [15, 20],
-          [25, 10],
-        ],
-        c,
-      );
-      ring(x, y + 26, z, 8, c);
+      motionFrame = requestAnimationFrame(tick);
     }
+    motionFrame = requestAnimationFrame(tick);
   }
   function draw() {
     if (disposed) return;
+    cancelAnimationFrame(morphFrame);
+    morphFrame = 0;
     neighbors = new Set(
       edges
         .filter((e) => e.a === selected || e.b === selected)
@@ -288,16 +160,46 @@ export function createSpatialRenderer(root, initial) {
     );
     ctx.clearRect(0, 0, w, h);
     hit = [];
+    namespaceHit = [];
+    level = spatialLevel(camera.zoom);
+    morphState = morph.sample(
+      level,
+      performance.now(),
+      motionQuery.matches || !motionEnabled || document.hidden || !inView,
+    );
+    root.dataset.morphState = morphState.active ? "running" : "settled";
+    root.dataset.morphExpansion = morphState.expansion.toFixed(4);
+    root.dataset.morphDetail = morphState.detail.toFixed(4);
+    const posed = nodes
+      .filter(visible)
+      .map((n) => {
+        const space = spaceByName.get(n.ns) || n;
+        const origin = owners.get(n.id) || { x: space.x, y: 0, z: space.z };
+        const detail =
+          n.primary ||
+          n.id === selected ||
+          neighbors.has(n.id) ||
+          input.resource !== "all"
+            ? 1
+            : morphState.detail;
+        return spatialPose(n, space, origin, morphState.expansion, detail);
+      })
+      .filter((n) => n.alpha > 0.002);
+    const posedById = new Map(posed.map((n) => [n.id, n]));
     root.dataset.visibleEdges = "0";
     let visibleEdges = 0;
-    for (let i = -1000; i <= 1000; i += 50) {
-      line(project(i, 0, -1000), project(i, 0, 1000), "#18232e");
-      line(project(-1000, 0, i), project(1000, 0, i), "#18232e");
-    }
+    paths = [];
+    const grid = spatialGrid(camera, w, h);
+    for (let x = grid.minX; x <= grid.maxX; x += grid.step)
+      line(project(x, 0, grid.minZ), project(x, 0, grid.maxZ), "#18232e");
+    for (let z = grid.minZ; z <= grid.maxZ; z += grid.step)
+      line(project(grid.minX, 0, z), project(grid.maxX, 0, z), "#18232e");
     spaces
       .slice()
       .sort((a, b) => project(a.x, 0, a.z).depth - project(b.x, 0, b.z).depth)
       .forEach((s) => {
+        if (input.namespace !== "all" && input.namespace !== s.name) return;
+        if (level === "namespaces" && onlyIssues && !s.issues) return;
         ctx.globalAlpha = nsFilter !== null && nsFilter !== s.name ? 0.2 : 1;
         const pts = [
           [-s.width / 2, -s.depth / 2],
@@ -316,13 +218,60 @@ export function createSpatialRenderer(root, initial) {
           "#0c171f",
           "#2a3b45",
         );
-        const label = project(
-          s.x - s.width / 2 + 12,
-          0,
-          s.z - s.depth / 2 - 24,
-        );
-        text(s.label.toUpperCase(), label.x, label.y, s.color, 12);
-        text(s.desc, label.x, label.y + 17, "#8496a5", 11);
+        const scopeAlpha = ctx.globalAlpha;
+        if (morphState.expansion < 1) {
+          ctx.globalAlpha = scopeAlpha * (1 - morphState.expansion);
+          const center = project(s.x, 0, s.z);
+          const scale = 1 - morphState.expansion * 0.3;
+          ctx.save();
+          ctx.translate(center.x, center.y);
+          ctx.scale(scale, scale);
+          ctx.translate(-center.x, -center.y);
+          const glyph = drawNamespace(ctx, s, project, camera);
+          ctx.restore();
+          const p = project(s.x, 0, s.z);
+          ctx.textAlign = "center";
+          text(
+            s.label,
+            p.x,
+            p.y + glyph.radius * Math.sin(camera.tilt) + 22,
+            s.color,
+            13,
+          );
+          text(
+            onlyIssues
+              ? `${s.issues} with issues · ${s.count} resources`
+              : s.desc,
+            p.x,
+            p.y + glyph.radius * Math.sin(camera.tilt) + 39,
+            "#91a4b4",
+            11,
+          );
+          ctx.textAlign = "left";
+          if (
+            morphState.expansion < 0.5 &&
+            p.x > -80 &&
+            p.x < w + 80 &&
+            p.y > -80 &&
+            p.y < h + 80
+          )
+            namespaceHit.push({
+              name: s.name,
+              x: glyph.center.x,
+              y: glyph.center.y,
+              r: glyph.radius + 12,
+            });
+        }
+        if (morphState.expansion > 0) {
+          ctx.globalAlpha = scopeAlpha * morphState.expansion;
+          const label = project(
+            s.x - s.width / 2 + 12,
+            0,
+            s.z - s.depth / 2 - 24,
+          );
+          text(s.label.toUpperCase(), label.x, label.y, s.color, 12);
+          text(s.desc, label.x, label.y + 17, "#8496a5", 11);
+        }
         ctx.globalAlpha = 1;
       });
     const connected = new Set([selected]);
@@ -331,51 +280,70 @@ export function createSpatialRenderer(root, initial) {
       .forEach((e) => {
         connected.add(e.a);
         connected.add(e.b);
-        const a = byId.get(e.a),
-          b = byId.get(e.b);
-        if (visible(a) && visible(b)) {
+        const a = posedById.get(e.a),
+          b = posedById.get(e.b);
+        if (a && b) {
           visibleEdges++;
-          line(
-            project(a.x, a.y + 15, a.z),
-            project(b.x, b.y + 15, b.z),
-            "#b7f3df",
-            2,
-          );
+          const path = edgeGeometry(a, b, project, camera.zoom, e);
+          if (path) {
+            ctx.globalAlpha = Math.min(a.alpha, b.alpha);
+            drawRelationship(ctx, path);
+            ctx.globalAlpha = 1;
+            paths.push(path);
+          }
         }
       });
-    nodes
-      .filter(visible)
+    posed
       .filter((n) => {
-        const p = project(n.x, n.y, n.z),
+        // Cull against permanent slots as well as the animated pose. A large
+        // namespace must not pull every offscreen miniature into one frame.
+        const target = byId.get(n.id);
+        const p = project(target.x, target.y, target.z),
+          current = project(n.x, n.y, n.z),
           margin = 90 * camera.zoom + 40;
         return (
-          p.x > -margin && p.x < w + margin && p.y > -margin && p.y < h + margin
+          p.x > -margin &&
+          p.x < w + margin &&
+          p.y > -margin &&
+          p.y < h + margin &&
+          current.x > -margin &&
+          current.x < w + margin &&
+          current.y > -margin &&
+          current.y < h + margin
         );
       })
       .sort(
         (a, b) => project(a.x, a.y, a.z).depth - project(b.x, b.y, b.z).depth,
       )
       .forEach((n) => {
-        ctx.globalAlpha = selected !== null && !connected.has(n.id) ? 0.3 : 1;
+        ctx.globalAlpha =
+          n.alpha * (selected !== null && !connected.has(n.id) ? 0.3 : 1);
         const height = n.shape === "Pod" ? 18 : 32;
         const p = project(n.x, n.y, n.z),
           c = n.color;
-        line(project(n.x, 0, n.z), p, "#3c5360");
-        drawResource(n);
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.scale(n.scale, n.scale);
+        ctx.translate(-p.x, -p.y);
+        art.draw(n);
         if (n.id === selected) {
-          ctx.beginPath();
-          ctx.ellipse(
-            p.x,
-            p.y + 6,
-            29 * camera.zoom,
-            12 * camera.zoom,
-            0,
-            0,
-            Math.PI * 2,
+          art.glow(n.x, n.y - 2, n.z, 37, n.color);
+          art.ring(
+            n.x,
+            n.y - 2,
+            n.z,
+            n.shape === "Pod" ? 17 : 30,
+            n.color + "b0",
+            1,
           );
-          ctx.strokeStyle = "#d2fff0";
-          ctx.lineWidth = 2;
-          ctx.stroke();
+          art.ring(
+            n.x,
+            n.y - 2,
+            n.z,
+            n.shape === "Pod" ? 20 : 34,
+            n.color + "35",
+            0.7,
+          );
         }
         if (n.issue) {
           ctx.beginPath();
@@ -389,6 +357,8 @@ export function createSpatialRenderer(root, initial) {
           ctx.fillStyle = "#ffa26e";
           ctx.fill();
         }
+        ctx.restore();
+        ctx.globalAlpha *= Math.max(0, (n.alpha - 0.45) / 0.55);
         if (
           (n.shape !== "Pod" && camera.zoom > 0.6) ||
           camera.zoom > 1.8 ||
@@ -404,54 +374,75 @@ export function createSpatialRenderer(root, initial) {
           );
           ctx.textAlign = "left";
         }
-        hit.push({
-          id: n.id,
-          x: p.x,
-          y: p.y - (height * camera.zoom) / 2,
-          r: Math.max(
-            17,
-            (n.kind === "Service" ? 32 : n.shape === "Pod" ? 13 : 26) *
-              camera.zoom,
-          ),
-        });
+        if (n.alpha >= 0.35)
+          hit.push({
+            id: n.id,
+            x: p.x,
+            y: p.y - (height * camera.zoom * n.scale) / 2,
+            r: Math.max(
+              17,
+              (n.kind === "Service" ? 32 : n.shape === "Pod" ? 13 : 26) *
+                camera.zoom *
+                n.scale,
+            ),
+          });
         ctx.globalAlpha = 1;
       });
     root.dataset.visibleNodes = String(hit.length);
+    root.dataset.zoomLevel = level;
+    root.dataset.visibleNamespaces = String(namespaceHit.length);
+    root.dataset.visiblePods = String(
+      hit.filter((p) => byId.get(p.id)?.shape === "Pod").length,
+    );
     root.dataset.visibleEdges = String(visibleEdges);
     root.dataset.selected = selected || "";
-    $("#zoom").textContent = Math.round(camera.zoom * 100) + "%";
+    $("#zoom").textContent =
+      (camera.zoom < 0.1
+        ? (camera.zoom * 100).toFixed(1)
+        : Math.round(camera.zoom * 100)) + "%";
     $("#level").textContent =
-      (camera.zoom > 1.25
-        ? "RESOURCE VIEW · Pods expanded"
-        : "CLUSTER VIEW · Primary resources") +
+      {
+        namespaces: "NAMESPACE VIEW · Select a namespace to expand",
+        resources:
+          "WORKLOAD VIEW · Zoom closer for Pods and supporting resources",
+        details: "RESOURCE VIEW · Pods and supporting resources",
+      }[level] +
       " · " +
-      (selected === null
-        ? "Select a resource to reveal relationships"
-        : "One-hop relationships");
+      (level === "namespaces"
+        ? selected
+          ? "Selection retained in inspector"
+          : "Zoom in to explore"
+        : selected === null
+          ? "Select a resource to reveal relationships"
+          : "One-hop relationships · direction cues, not traffic");
     $("#direction").style.transformOrigin = "75px 32px";
     $("#direction").style.transform =
       `rotate(${(camera.angle * 180) / Math.PI}deg)`;
+    syncMotion();
+    if (morphState.active && !anim) morphFrame = requestAnimationFrame(draw);
   }
   function move(target) {
     cancelAnimationFrame(anim);
+    anim = 0;
     const start = { ...camera },
       t0 = performance.now();
     function frame(t) {
-      let k = reduced ? 1 : Math.min(1, (t - t0) / 350);
+      if (disposed) return;
+      anim = 0;
+      let k =
+        motionQuery.matches || !motionEnabled ? 1 : Math.min(1, (t - t0) / 350);
       k = 1 - Math.pow(1 - k, 3);
       Object.keys(target).forEach(
         (key) => (camera[key] = start[key] + (target[key] - start[key]) * k),
       );
-      draw();
       if (k < 1) anim = requestAnimationFrame(frame);
+      draw();
     }
     anim = requestAnimationFrame(frame);
   }
   function fit() {
     nsFilter = null;
     updateNS();
-    camera.px = 0;
-    camera.py = 0;
     const relevant = spaces.filter(
       (s) => input.namespace === "all" || s.name === input.namespace,
     );
@@ -476,9 +467,9 @@ export function createSpatialRenderer(root, initial) {
       maxY = Math.max(0, ...corners.map((p) => p.y));
     const width = w < 760 ? w - 50 : w - 610,
       zoom = Math.max(
-        0.05,
+        MIN_SPATIAL_ZOOM,
         Math.min(
-          0.92,
+          0.55,
           width / (maxX - minX + 80),
           (h - 200) / (maxY - minY + 100),
         ),
@@ -506,6 +497,43 @@ export function createSpatialRenderer(root, initial) {
           n.y * Math.cos(camera.tilt)
         ) * zoom,
     });
+  }
+  function expandNamespace(name) {
+    const space = spaces.find((s) => s.name === name);
+    if (!space) return;
+    selected = null;
+    nsFilter = name;
+    renderInspector();
+    updateNS();
+    $(".left").classList.remove("open");
+    $("#mobile-nav").setAttribute("aria-expanded", "false");
+    const group = nodes.filter(
+      (n) => n.ns === name && n.primary && (!onlyIssues || n.issue),
+    );
+    const c = Math.cos(camera.angle),
+      s = Math.sin(camera.angle);
+    const points = (group.length ? group : [space]).map((n) => ({
+      x: n.x * c - n.z * s,
+      y: (n.x * s + n.z * c) * Math.sin(camera.tilt),
+    }));
+    const minX = Math.min(...points.map((p) => p.x)),
+      maxX = Math.max(...points.map((p) => p.x));
+    const minY = Math.min(...points.map((p) => p.y)),
+      maxY = Math.max(...points.map((p) => p.y));
+    const zoom = Math.max(
+      0.7,
+      Math.min(
+        1.05,
+        (w < 760 ? w - 60 : w - 650) / (maxX - minX + 130),
+        (h - 240) / (maxY - minY + 130),
+      ),
+    );
+    move({
+      zoom,
+      px: (-(minX + maxX) / 2) * zoom,
+      py: (-(minY + maxY) / 2) * zoom,
+    });
+    $("#crumb").textContent = "/ " + space.label;
   }
   let detailView = "overview";
   function select(id, remember = true) {
@@ -599,13 +627,7 @@ export function createSpatialRenderer(root, initial) {
             fit();
             return;
           }
-          selected = null;
-          renderInspector();
-          focus({ x: s.x, y: 0, z: s.z });
-          nsFilter = s.name;
-          updateNS();
-          $("#crumb").textContent = "/ " + s.label;
-          draw();
+          expandNamespace(s.name);
         };
         $("#namespaces").append(b);
       });
@@ -675,7 +697,7 @@ export function createSpatialRenderer(root, initial) {
     draw();
   };
   function zoomBy(f) {
-    move({ zoom: Math.max(0.05, Math.min(4, camera.zoom * f)) });
+    move({ zoom: Math.max(MIN_SPATIAL_ZOOM, Math.min(4, camera.zoom * f)) });
   }
   $("#plus").onclick = () => zoomBy(1.3);
   $("#minus").onclick = () => zoomBy(1 / 1.3);
@@ -707,13 +729,14 @@ export function createSpatialRenderer(root, initial) {
     const rect = canvas.getBoundingClientRect(),
       x = e.clientX - rect.left,
       y = e.clientY - rect.top;
-    return hit
+    return (level === "namespaces" ? namespaceHit : hit)
       .slice()
       .reverse()
       .find((p) => Math.hypot(p.x - x, p.y - y) < p.r);
   }
   canvas.onpointerdown = (e) => {
     cancelAnimationFrame(anim);
+    anim = 0;
     drag = {
       x: e.clientX,
       y: e.clientY,
@@ -742,7 +765,10 @@ export function createSpatialRenderer(root, initial) {
   canvas.onpointerup = (e) => {
     if (drag && !drag.moved) {
       const p = pick(e);
-      if (p) select(p.id);
+      if (p) {
+        if (p.name !== undefined) expandNamespace(p.name);
+        else select(p.id);
+      }
     }
     drag = null;
   };
@@ -750,8 +776,11 @@ export function createSpatialRenderer(root, initial) {
   canvas.ondblclick = (e) => {
     const p = pick(e);
     if (p) {
-      select(p.id);
-      focus(byId.get(p.id));
+      if (p.name !== undefined) expandNamespace(p.name);
+      else {
+        select(p.id);
+        focus(byId.get(p.id));
+      }
     }
   };
   canvas.addEventListener(
@@ -759,12 +788,13 @@ export function createSpatialRenderer(root, initial) {
     (e) => {
       e.preventDefault();
       cancelAnimationFrame(anim);
+      anim = 0;
       const rect = canvas.getBoundingClientRect(),
         mx = e.clientX - rect.left - w / 2,
         my = e.clientY - rect.top - h * 0.49,
         old = camera.zoom;
       camera.zoom = Math.max(
-        0.05,
+        MIN_SPATIAL_ZOOM,
         Math.min(4, old * Math.exp(-e.deltaY * 0.0015)),
       );
       const f = camera.zoom / old;
@@ -794,6 +824,7 @@ export function createSpatialRenderer(root, initial) {
     ) {
       e.preventDefault();
       cancelAnimationFrame(anim);
+      anim = 0;
       if (k === "arrowleft") camera.px += 40;
       if (k === "arrowright") camera.px -= 40;
       if (k === "arrowup") camera.py += 40;
@@ -816,6 +847,9 @@ export function createSpatialRenderer(root, initial) {
     canvas.width = w * dpr;
     canvas.height = h * dpr;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    effects.width = canvas.width;
+    effects.height = canvas.height;
+    fx.setTransform(dpr, 0, 0, dpr, 0, 0);
     draw();
   }
   function update(next) {
@@ -836,6 +870,19 @@ export function createSpatialRenderer(root, initial) {
       oldResource = input.resource;
     input = { ...next };
     ({ nodes, edges, spaces, byId } = buildSpatialModel(input));
+    spaceByName = new Map(spaces.map((s) => [s.name, s]));
+    owners = new Map();
+    for (const edge of edges) {
+      const parent = byId.get(edge.a),
+        child = byId.get(edge.b);
+      if (
+        edge.kind === "ownership" &&
+        edge.directed !== false &&
+        parent.ns === child.ns &&
+        !owners.has(child.id)
+      )
+        owners.set(child.id, parent);
+    }
     history = history.filter((id) => byId.has(id));
     $("#back").disabled = !history.length;
     if (selected && !byId.has(selected)) {
@@ -873,6 +920,22 @@ export function createSpatialRenderer(root, initial) {
   update(input);
   resize();
   fit();
+  const lifecycle = new AbortController();
+  document.addEventListener("visibilitychange", draw, {
+    signal: lifecycle.signal,
+  });
+  motionQuery.addEventListener("change", draw, {
+    signal: lifecycle.signal,
+  });
+  const intersection = new IntersectionObserver((entries) => {
+    inView = entries[0]?.isIntersecting ?? false;
+    draw();
+  });
+  intersection.observe(root);
+  $("#motion").onclick = () => {
+    motionEnabled = !motionEnabled;
+    draw();
+  };
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   return {
@@ -880,6 +943,11 @@ export function createSpatialRenderer(root, initial) {
     dispose() {
       disposed = true;
       cancelAnimationFrame(anim);
+      anim = 0;
+      cancelAnimationFrame(motionFrame);
+      cancelAnimationFrame(morphFrame);
+      lifecycle.abort();
+      intersection.disconnect();
       observer.disconnect();
       root.onkeydown = null;
     },
