@@ -1,3 +1,4 @@
+import { drawResourceMesh } from "./spatial-mesh.js";
 /** World-space miniatures. Fixed type colors are accents, never health/traffic. */
 export function createSpatialArt(ctx, project, camera) {
   const brush = createMiniatureBrush(ctx, project, camera);
@@ -35,28 +36,6 @@ export function createSpatialArt(ctx, project, camera) {
 
 function createMiniatureBrush(ctx, project, camera) {
   const tau = Math.PI * 2;
-  const mix = (a, b, t) =>
-    "#" +
-    [0, 2, 4]
-      .map((i) =>
-        Math.round(
-          parseInt(a.slice(i + 1, i + 3), 16) * (1 - t) +
-            parseInt(b.slice(i + 1, i + 3), 16) * t,
-        )
-          .toString(16)
-          .padStart(2, "0"),
-      )
-      .join("");
-  function face(points, fill, stroke) {
-    ctx.beginPath();
-    points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = stroke || fill;
-    ctx.lineWidth = 0.45;
-    ctx.stroke();
-  }
   function circle(x, y, z, r) {
     return Array.from({ length: 49 }, (_, i) =>
       project(
@@ -73,62 +52,6 @@ function createMiniatureBrush(ctx, project, camera) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.stroke();
-  }
-  function solid(x, y, z, profile, accent, ceramic = false) {
-    const segments = camera.zoom < 0.5 ? 16 : 48,
-      faces = [];
-    for (let j = 0; j < profile.length - 1; j++)
-      for (let i = 0; i < segments; i++) {
-        const a = (i / segments) * tau,
-          b = ((i + 1) / segments) * tau,
-          mid = (a + b) / 2;
-        const [ya, ra] = profile[j],
-          [yb, rb] = profile[j + 1];
-        // Cull back surfaces of upright walls; retain upward bevels/domes.
-        if (rb >= ra && Math.sin(mid + camera.angle) < 0) continue;
-        const points = [
-          [a, ya, ra],
-          [b, ya, ra],
-          [b, yb, rb],
-          [a, yb, rb],
-        ].map(([angle, dy, r]) =>
-          project(x + Math.cos(angle) * r, y + dy, z + Math.sin(angle) * r),
-        );
-        const light = (Math.cos(mid + camera.angle + 2.35) + 1) / 2;
-        const bevel = ra > rb ? 0.16 : 0;
-        const spec =
-          Math.pow(Math.max(0, Math.cos(mid + camera.angle + 2.0)), 18) * 0.25;
-        const base = ceramic
-          ? mix("#52616b", accent, 0.32)
-          : mix("#17232d", accent, 0.12);
-        const color = mix(
-          base,
-          ceramic ? "#eef6fa" : "#a7c1cf",
-          Math.min(0.83, light * (ceramic ? 0.38 : 0.3) + bevel + spec),
-        );
-        faces.push({
-          points,
-          color,
-          depth: points.reduce((sum, p) => sum + p.depth, 0) / 4,
-        });
-      }
-    faces
-      .sort((a, b) => a.depth - b.depth)
-      .forEach((f) => face(f.points, f.color));
-    const [height, radius] = profile.at(-1);
-    if (radius) {
-      const p = project(x, y + height, z),
-        g = ctx.createLinearGradient(
-          p.x - 20 * camera.zoom,
-          p.y - 15 * camera.zoom,
-          p.x + 20 * camera.zoom,
-          p.y + 15 * camera.zoom,
-        );
-      g.addColorStop(0, ceramic ? "#d6e3eb" : mix("#708a9a", accent, 0.16));
-      g.addColorStop(1, mix("#263541", accent, 0.1));
-      face(circle(x, y + height, z, radius), g);
-      ring(x, y + height, z, radius, mix("#687e8c", accent, 0.3), 0.65);
-    }
   }
   function glow(x, y, z, r, color) {
     const p = project(x, y, z),
@@ -147,180 +70,11 @@ function createMiniatureBrush(ctx, project, camera) {
     ctx.fill();
     ctx.restore();
   }
-  function beam(a, b, c, width = 1) {
-    ctx.beginPath();
-    ctx.moveTo(a.x, a.y);
-    ctx.lineTo(b.x, b.y);
-    ctx.strokeStyle = c;
-    ctx.lineWidth = width;
-    ctx.lineCap = "round";
-    ctx.stroke();
-  }
   function draw(n) {
-    const { x, y, z, color: c, shape } = n;
     ctx.save();
-    // Soft contact shadows anchor floating models without a visible stalk.
-    glow(x, 1, z, shape === "Pod" ? 17 : 36, "#000000");
-    glow(x, y - 3, z, shape === "Pod" ? 15 : 29, c);
-    if (shape === "Deployment") {
-      solid(
-        x,
-        y,
-        z,
-        [
-          [0, 23],
-          [2, 25],
-          [5, 25],
-          [7, 22],
-        ],
-        c,
-      );
-      ring(x, y + 3, z, 25, c + "88", 0.8);
-      const units = [
-        { x: x - 10, z: z + 6 },
-        { x: x + 10, z: z + 6 },
-        { x, z: z - 10 },
-      ].sort((a, b) => project(a.x, y, a.z).depth - project(b.x, y, b.z).depth);
-      units.forEach((p) => {
-        solid(
-          p.x,
-          y + 7,
-          p.z,
-          [
-            [0, 6],
-            [2, 7],
-            [24, 7],
-            [27, 5.5],
-          ],
-          c,
-        );
-        ring(p.x, y + 31, p.z, 7, c, 1.1);
-        solid(
-          p.x,
-          y + 34,
-          p.z,
-          [
-            [0, 3.1],
-            [0.5, 3.1],
-          ],
-          c,
-          true,
-        );
-      });
-    } else if (shape === "Service") {
-      solid(
-        x,
-        y,
-        z,
-        [
-          [0, 20],
-          [2, 23],
-          [7, 23],
-          [10, 20],
-        ],
-        c,
-      );
-      ring(x, y + 8, z, 22, c + "a0", 1);
-      // Recessed central lens and four radial ports imply a routing hub.
-      solid(
-        x,
-        y + 10,
-        z,
-        [
-          [0, 10],
-          [2, 11],
-          [4, 9],
-        ],
-        c,
-        true,
-      );
-      ring(x, y + 14, z, 6, "#dceaff", 0.9);
-      for (let i = 0; i < 4; i++) {
-        const a = (i * tau) / 4 + Math.PI / 4;
-        const p = project(x + Math.cos(a) * 13, y + 11, z + Math.sin(a) * 13),
-          q = project(x + Math.cos(a) * 20, y + 11, z + Math.sin(a) * 20);
-        beam(p, q, c, 1.5);
-      }
-    } else if (shape === "StatefulSet") {
-      solid(
-        x,
-        y,
-        z,
-        [
-          [0, 16],
-          [2, 19],
-          [4, 19],
-        ],
-        c,
-      );
-      for (let i = 0; i < 3; i++) {
-        solid(
-          x,
-          y + 4 + i * 10,
-          z,
-          [
-            [0, 17],
-            [2, 19],
-            [7, 19],
-            [9, 17],
-          ],
-          c,
-        );
-        ring(x, y + 11 + i * 10, z, 19, c + "b0", 0.9);
-      }
-      ring(x, y + 33, z, 11, "#d7c8ed", 0.7);
-      ring(x, y + 33, z, 5, "#d7c8ed88", 0.7);
-    } else if (shape === "Pod") {
-      solid(
-        x,
-        y,
-        z,
-        [
-          [0, 3],
-          [2, 6],
-          [5, 8],
-          [16, 8],
-          [20, 6],
-          [22, 2],
-        ],
-        c,
-        true,
-      );
-      ring(x, y + 8, z, 8, c, 1.1);
-      const p = project(x, y + 22, z);
-      ctx.fillStyle = "#fff2c9";
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 1.4 * camera.zoom, 0, tau);
-      ctx.fill();
-    } else {
-      solid(
-        x,
-        y,
-        z,
-        [
-          [0, 16],
-          [2, 19],
-          [5, 19],
-          [7, 16],
-          [23, 16],
-          [26, 13],
-        ],
-        c,
-      );
-      ring(x, y + 7, z, 16, c + "a0", 1);
-      ring(x, y + 23, z, 16, c + "a0", 1);
-      solid(
-        x,
-        y + 26,
-        z,
-        [
-          [0, 7],
-          [2, 7],
-        ],
-        c,
-        true,
-      );
-    }
+    glow(n.x, 1, n.z, (n.radius || 26) + 8, "#000000");
+    glow(n.x, n.y - 1, n.z, n.radius || 24, n.color);
+    drawResourceMesh(ctx, project, camera, n);
     ctx.restore();
   }
   return { draw, ring, glow };
@@ -386,20 +140,21 @@ export function drawNamespace(ctx, space, project, camera) {
 }
 
 export function edgeGeometry(a, b, project, zoom, edge) {
-  const start = project(a.x, a.y + 12 * (a.scale ?? 1), a.z),
-    end = project(b.x, b.y + 12 * (b.scale ?? 1), b.z),
+  const start = project(
+      a.x,
+      a.y + (a.height || 30) * 0.4 * (a.scale ?? 1),
+      a.z,
+    ),
+    end = project(b.x, b.y + (b.height || 30) * 0.4 * (b.scale ?? 1), b.z),
     dx = end.x - start.x,
     dy = end.y - start.y,
     length = Math.hypot(dx, dy);
   if (length < 2) return null;
   const trimA = Math.min(
       length * 0.25,
-      (a.shape === "Pod" ? 11 : 27) * zoom * (a.scale ?? 1),
+      (a.radius || 27) * zoom * (a.scale ?? 1),
     ),
-    trimB = Math.min(
-      length * 0.25,
-      (b.shape === "Pod" ? 11 : 27) * zoom * (b.scale ?? 1),
-    );
+    trimB = Math.min(length * 0.25, (b.radius || 27) * zoom * (b.scale ?? 1));
   return {
     x: start.x + (dx / length) * trimA,
     y: start.y + (dy / length) * trimA,

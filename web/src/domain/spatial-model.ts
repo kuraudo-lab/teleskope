@@ -1,3 +1,4 @@
+import { spatialModelFor } from "./spatial-catalog.js";
 import type { Graph, Resource, Snapshot } from "../runtime/types";
 
 export const SPATIAL_PREFERENCE = "teleskope.experimental.spatial";
@@ -30,6 +31,9 @@ export interface SpatialNode extends Resource {
   ns: string;
   shape: string;
   color: string;
+  family: string;
+  radius: number;
+  height: number;
   x: number;
   y: number;
   z: number;
@@ -39,14 +43,6 @@ export interface SpatialNode extends Resource {
   issue: boolean;
   primary: boolean;
 }
-export const palette: Record<string, string> = {
-  Deployment: "#82e8cc",
-  Service: "#8cadff",
-  StatefulSet: "#bd9bea",
-  Pod: "#e9c77f",
-  Infrastructure: "#7acde0",
-  Resource: "#9cadbf",
-};
 export function resourceHealth(node: Resource, detail: Resource) {
   const state = String(
     detail.phase ||
@@ -79,47 +75,6 @@ export function resourceHealth(node: Resource, detail: Resource) {
     return "Healthy";
   return "Unknown";
 }
-function shapeFor(kind: string) {
-  if (
-    [
-      "Deployment",
-      "DaemonSet",
-      "ReplicaSet",
-      "Job",
-      "CronJob",
-      "workload",
-    ].includes(kind)
-  )
-    return "Deployment";
-  if (
-    [
-      "StatefulSet",
-      "PersistentVolume",
-      "PersistentVolumeClaim",
-      "persistentvolume",
-      "persistentvolumeclaim",
-    ].includes(kind)
-  )
-    return "StatefulSet";
-  if (
-    [
-      "Service",
-      "service",
-      "Ingress",
-      "ingress",
-      "gateway",
-      "gatewayroute",
-      "endpoint-slice",
-    ].includes(kind)
-  )
-    return "Service";
-  if (kind.toLowerCase() === "pod") return "Pod";
-  if (
-    ["node", "Node", "cluster", "eks-nodegroup", "ec2-instance"].includes(kind)
-  )
-    return "Infrastructure";
-  return "Resource";
-}
 const aliases: Record<string, string[]> = {
   endpoint: ["endpoint-slice"],
   gatewayRoute: ["gatewayroute"],
@@ -128,6 +83,12 @@ const aliases: Record<string, string[]> = {
   crd: ["customresourcedefinition", "customresource"],
   runtime: ["runtimeclass"],
 };
+// The graph spells EndpointSlice as endpoint-slice; keep identity matching
+// separate from visual fallbacks so unknown kinds never match each other.
+const identityKind = (kind: unknown) =>
+  String(kind || "")
+    .toLowerCase()
+    .replace(/-/g, "");
 export function matchesResource(node: SpatialNode, filter: string) {
   return (
     filter === "all" ||
@@ -153,7 +114,7 @@ export function buildSpatialModel(input: SpatialInput) {
     keys = new Map<string, Resource>();
   for (const r of records) {
     if (r.uid) uid.set(r.uid, [...(uid.get(r.uid) || []), r]);
-    keys.set(`${r.kind?.toLowerCase()}/${r.namespace || ""}/${r.name}`, r);
+    keys.set(`${identityKind(r.kind)}/${r.namespace || ""}/${r.name}`, r);
   }
   const nodes: SpatialNode[] = (input.graph?.nodes || [])
     .map((g) => {
@@ -161,7 +122,7 @@ export function buildSpatialModel(input: SpatialInput) {
       const candidates = g.uid ? uid.get(g.uid) || [] : [];
       const byUID = candidates.find(
         (r) =>
-          r.kind?.toLowerCase() === String(kind).toLowerCase() &&
+          identityKind(r.kind) === identityKind(kind) &&
           (r.namespace || "") === (g.scope?.namespace || ""),
       );
       // Never resolve a replaced UID to a new object with the same name.
@@ -169,12 +130,13 @@ export function buildSpatialModel(input: SpatialInput) {
         byUID ||
         (!g.uid
           ? keys.get(
-              `${String(kind).toLowerCase()}/${g.scope?.namespace || ""}/${g.name}`,
+              `${identityKind(kind)}/${g.scope?.namespace || ""}/${g.name}`,
             )
           : undefined) ||
         {};
       const displayKind = detail.kind || kind || "Resource",
-        shape = shapeFor(displayKind),
+        model = spatialModelFor(displayKind, g.kind, !!detail.crdName),
+        shape = model.kind,
         health = resourceHealth(g, detail);
       return {
         id: g.id,
@@ -182,9 +144,12 @@ export function buildSpatialModel(input: SpatialInput) {
         kind: displayKind,
         ns: g.scope?.namespace || "",
         shape,
-        color: palette[shape],
+        color: model.color,
+        family: model.family,
+        radius: model.radius,
+        height: model.height,
         x: 0,
-        y: shape === "Pod" ? 12 : 26,
+        y: shape === "Pod" ? 8 : 4,
         z: 0,
         detail,
         graphNode: g,
@@ -199,6 +164,8 @@ export function buildSpatialModel(input: SpatialInput) {
           "cluster",
           "node",
           "eks-nodegroup",
+          "nodegroup",
+          "ec2-instance",
         ].includes(g.kind || ""),
       };
     })

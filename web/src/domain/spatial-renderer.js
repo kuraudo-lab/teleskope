@@ -318,7 +318,7 @@ export function createSpatialRenderer(root, initial) {
       .forEach((n) => {
         ctx.globalAlpha =
           n.alpha * (selected !== null && !connected.has(n.id) ? 0.3 : 1);
-        const height = n.shape === "Pod" ? 18 : 32;
+        const height = n.height;
         const p = project(n.x, n.y, n.z),
           c = n.color;
         ctx.save();
@@ -328,22 +328,8 @@ export function createSpatialRenderer(root, initial) {
         art.draw(n);
         if (n.id === selected) {
           art.glow(n.x, n.y - 2, n.z, 37, n.color);
-          art.ring(
-            n.x,
-            n.y - 2,
-            n.z,
-            n.shape === "Pod" ? 17 : 30,
-            n.color + "b0",
-            1,
-          );
-          art.ring(
-            n.x,
-            n.y - 2,
-            n.z,
-            n.shape === "Pod" ? 20 : 34,
-            n.color + "35",
-            0.7,
-          );
+          art.ring(n.x, n.y - 2, n.z, n.radius + 4, n.color + "b0", 1);
+          art.ring(n.x, n.y - 2, n.z, n.radius + 8, n.color + "35", 0.7);
         }
         if (n.issue) {
           ctx.beginPath();
@@ -378,13 +364,10 @@ export function createSpatialRenderer(root, initial) {
           hit.push({
             id: n.id,
             x: p.x,
-            y: p.y - (height * camera.zoom * n.scale) / 2,
-            r: Math.max(
-              17,
-              (n.kind === "Service" ? 32 : n.shape === "Pod" ? 13 : 26) *
-                camera.zoom *
-                n.scale,
-            ),
+            y:
+              p.y -
+              (height * Math.cos(camera.tilt) * camera.zoom * n.scale) / 2,
+            r: Math.max(17, n.radius * camera.zoom * n.scale),
           });
         ctx.globalAlpha = 1;
       });
@@ -396,6 +379,7 @@ export function createSpatialRenderer(root, initial) {
     );
     root.dataset.visibleEdges = String(visibleEdges);
     root.dataset.selected = selected || "";
+    root.dataset.selectedModel = byId.get(selected)?.shape || "";
     $("#zoom").textContent =
       (camera.zoom < 0.1
         ? (camera.zoom * 100).toFixed(1)

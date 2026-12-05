@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "model-gallery": "vite --host 127.0.0.1 --port 18951 --strictPort --open /model-gallery.html",
     "test:e2e": "node scripts/prepare-e2e.mjs && playwright test",
     "build": "vue-tsc --noEmit && vite build",
     "typecheck": "vue-tsc --noEmit",

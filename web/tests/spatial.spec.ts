@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
+import { spatialCatalog } from "../src/domain/spatial-catalog.js";
 
 const enable = async (page: import("@playwright/test").Page) => {
   await page.locator("#experimentalSpatial").click();
@@ -19,6 +20,55 @@ const select = async (
     .click();
   await expect(page.locator("#inspector.selected")).toBeVisible();
 };
+
+test("every resource model renders through the production explorer without fallback", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(60000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const publication = await (await request.get("/api/snapshot")).json();
+  const template = publication.graph.nodes[0];
+  publication.graph.nodes = spatialCatalog.map((model) => ({
+    ...template,
+    id: `catalog-${model.kind}`,
+    uid: undefined,
+    name: `catalog-${model.kind}`,
+    kind: model.kind.toLowerCase(),
+    metadata: { resourceKind: model.kind },
+    scope: { ...template.scope, namespace: "catalog" },
+    findingRefs: [],
+    metrics: [],
+    parentId: undefined,
+  }));
+  publication.graph.edges = [];
+  await page.route("**/api/snapshot", (route) =>
+    route.fulfill({ json: publication }),
+  );
+  await page.route("**/api/topology**", (route) =>
+    route.fulfill({ status: 503, body: "Full publication fallback" }),
+  );
+  await page.goto("/");
+  await enable(page);
+  const scene = page.locator(".spatial-view");
+  for (const model of spatialCatalog) {
+    await page.locator(".spatial-view #search").fill(`catalog-${model.kind}`);
+    await page.locator(`[data-result="catalog-${model.kind}"]`).click();
+    await expect(scene).toHaveAttribute("data-selected-model", model.kind);
+    await expect(scene).toHaveAttribute("data-zoom-level", "details");
+    await expect(page.locator("#inspector.selected h2")).toHaveText(
+      `catalog-${model.kind}`,
+    );
+    expect(
+      Number(await scene.getAttribute("data-visible-nodes")),
+    ).toBeGreaterThan(0);
+  }
+  expect(errors).toEqual([]);
+  await page.locator("#experimentalSpatial").click();
+  await expect(page.locator("#topologySvg")).toBeVisible();
+});
 test("spatial is opt-in, persists, and restores the unchanged classic view", async ({
   page,
 }) => {

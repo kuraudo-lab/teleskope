@@ -101,6 +101,24 @@ describe("spatial model", () => {
     i.snapshot.kubernetes!.pods[0].uid = "replacement";
     expect(buildSpatialModel(i).byId.get("p")!.detail).toEqual({});
   });
+  it("joins graph aliases to inventory without losing UID or namespace boundaries", () => {
+    const i = input();
+    const record = i.snapshot.kubernetes!.pods[0];
+    record.kind = "EndpointSlice";
+    const node = i.graph!.nodes[1];
+    node.kind = "endpoint-slice";
+    expect(buildSpatialModel(i).byId.get("p")).toMatchObject({
+      kind: "EndpointSlice",
+      shape: "EndpointSlice",
+      detail: record,
+    });
+    record.uid = "replacement";
+    expect(buildSpatialModel(i).byId.get("p")!.detail).toEqual({});
+    delete node.uid;
+    expect(buildSpatialModel(i).byId.get("p")!.detail).toEqual(record);
+    record.namespace = "other";
+    expect(buildSpatialModel(i).byId.get("p")!.detail).toEqual({});
+  });
   it("preserves declared metric semantics and does not invent usage, events or health", () => {
     const i = input(),
       m = buildSpatialModel(i),

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from "vue";
 import { createSpatialRenderer } from "../domain/spatial-renderer.js";
+import { spatialFamilies } from "../domain/spatial-catalog.js";
 import type { SpatialInput } from "../domain/spatial-model";
 import "../spatial.css";
 const props = defineProps<SpatialInput>();
@@ -82,6 +83,14 @@ onUnmounted(() => renderer?.dispose());
           resources. Select a namespace to expand it.
         </p>
       </div>
+      <div class="section resource-families">
+        <div class="eyebrow">Resource families</div>
+        <div class="family-grid">
+          <span v-for="family in spatialFamilies" :key="family.name"
+            ><i :style="{ '--c': family.color }"></i>{{ family.name }}</span
+          >
+        </div>
+      </div>
       <div class="section small">
         <span class="dot"></span><span id="count"></span> resources in graph<br /><span
           id="source-caption"
@@ -95,17 +104,6 @@ onUnmounted(() => renderer?.dispose());
     </div>
     <aside class="panel right" id="inspector" aria-live="polite"></aside>
     <div id="spatial-message" class="spatial-message" role="status"></div>
-    <div class="legend">
-      <div class="eyebrow">Resource types</div>
-      <div>
-        <i class="shape replicas" style="--c: #82e8cc"></i>Deployment &nbsp;
-        <i class="shape hub" style="--c: #8cadff"></i>Service
-      </div>
-      <div>
-        <i class="shape storage" style="--c: #bd9bea"></i>StatefulSet &nbsp;
-        <i class="shape capsule" style="--c: #e9c77f"></i>Pod
-      </div>
-    </div>
     <div class="help">
       Drag to pan · Shift + drag to orbit · Scroll to zoom · Double-click to
       focus

@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <title>Teleskope · Resource model atlas</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family:
+        Inter,
+        -apple-system,
+        BlinkMacSystemFont,
+        sans-serif;
+      background: #0b121b;
+      color: #e2edf4;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+    }
+    header {
+      padding: 40px max(24px, 5vw) 28px;
+      border-bottom: 1px solid #243441;
+      background: radial-gradient(ellipse at 75% 0, #183841, transparent 60%);
+    }
+    small,
+    .eyebrow {
+      font:
+        11px ui-monospace,
+        monospace;
+      letter-spacing: 2px;
+      color: #88d5c3;
+    }
+    h1 {
+      font-size: clamp(28px, 4vw, 44px);
+      letter-spacing: -1.7px;
+      margin: 12px 0;
+    }
+    header p {
+      color: #9bafc1;
+      max-width: 850px;
+      line-height: 1.8;
+      font-size: 14px;
+    }
+    a {
+      color: #a4dacd;
+      text-decoration: none;
+    }
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #0e1822f5;
+      border-bottom: 1px solid #293947;
+      padding: 16px max(24px, 5vw);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    input[type="search"] {
+      width: 240px;
+      background: #16232e;
+      border: 1px solid #3d5364;
+      border-radius: 8px;
+      padding: 10px;
+      color: inherit;
+    }
+    button,
+    select {
+      border: 1px solid #344a58;
+      background: #192b36;
+      color: #c9dbe6;
+      padding: 9px 13px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover {
+      border-color: #8dd8c5;
+    }
+    input[type="range"] {
+      accent-color: #91d9c8;
+      width: 120px;
+    }
+    label {
+      font-size: 12px;
+      color: #a4b8c6;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+    main {
+      padding: 28px max(24px, 5vw) 60px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: linear-gradient(150deg, #172530, #101b25);
+      border: 1px solid #293e4e;
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+    .card canvas {
+      display: block;
+      width: 100%;
+      height: 210px;
+      cursor: grab;
+      touch-action: none;
+    }
+    .card canvas:active {
+      cursor: grabbing;
+    }
+    .copy {
+      padding: 0 20px 20px;
+      min-height: 118px;
+    }
+    .copy h2 {
+      font-size: 15px;
+      margin: 7px 0;
+      overflow-wrap: anywhere;
+    }
+    .copy p {
+      font-size: 12px;
+      color: #94aabd;
+      line-height: 1.7;
+      margin: 8px 0;
+    }
+    .model-name {
+      font-size: 11px;
+      color: #bfd0dd;
+    }
+    .count {
+      margin-left: auto;
+      color: #8aa2b6;
+      font:
+        12px ui-monospace,
+        monospace;
+    }
+    .card[hidden] {
+      display: none;
+    }
+    .tip {
+      font-size: 11px;
+      color: #6f889b;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 560px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+      nav {
+        position: static;
+      }
+      .card canvas {
+        height: 240px;
+      }
+    }
+  </style>
+  <header>
+    <div class="eyebrow">TELESKOPE / SPATIAL EXPLORER</div>
+    <h1>Resource model atlas.</h1>
+    <p>
+      按实体职责建立的立体模型目录。服务器、工作负载、网络、存储、权限与扩展资源分别具有可辨识的轮廓。<br />这是模型设计样册，不是集群数据；舱体数量、灯带与刻度都是类型符号，不代表运行状态或实际容量。
+    </p>
+    <small>REFERENCES</small>
+    <p>
+      <a
+        href="https://github.com/kubernetes/community/blob/main/icons/README.md"
+        >Kubernetes community icons ↗</a
+      >　<a href="https://aws.amazon.com/architecture/icons/"
+        >AWS architecture icons ↗</a
+      >　<a href="https://kiali.io/docs/features/topology/">Kiali topology ↗</a>
+    </p>
+  </header>
+  <nav>
+    <input
+      id="search"
+      type="search"
+      aria-label="搜索模型"
+      placeholder="搜索实体或造型…"
+    /><select id="family" aria-label="资源类别">
+      <option value="all">All families</option></select
+    ><label
+      >Orbit<input
+        id="orbit"
+        aria-label="旋转所有模型"
+        type="range"
+        min="-180"
+        max="180"
+        value="-30" /></label
+    ><button id="top">Top view</button><button id="reset">Reset view</button
+    ><span class="count" id="count"></span>
+  </nav>
+  <main>
+    <div class="tip">
+      拖动任意模型即可单独旋转；顶部滑杆统一旋转。模型与实验视图使用同一套绘制代码。
+    </div>
+    <div class="grid" id="grid"></div>
+  </main>
+  <script type="module">
+    import { spatialCatalog } from "./src/domain/spatial-catalog.js";
+    import { createSpatialArt } from "./src/domain/spatial-art.js";
+    const grid = document.querySelector("#grid"),
+      cards = [];
+    for (const family of new Set(spatialCatalog.map((m) => m.family))) {
+      const o = document.createElement("option");
+      o.value = o.textContent = family;
+      document.querySelector("#family").append(o);
+    }
+    for (const model of spatialCatalog) {
+      const card = document.createElement("article");
+      card.className = "card";
+      card.dataset.kind = model.kind;
+      const canvas = document.createElement("canvas");
+      canvas.setAttribute("role", "img");
+      canvas.setAttribute("aria-label", model.name + " — " + model.description);
+      card.append(canvas);
+      const copy = document.createElement("div");
+      copy.className = "copy";
+      const family = document.createElement("small");
+      family.textContent = model.family;
+      family.style.color = model.color;
+      const title = document.createElement("h2");
+      title.textContent = model.kind;
+      const name = document.createElement("div");
+      name.className = "model-name";
+      name.textContent = model.name;
+      const desc = document.createElement("p");
+      desc.textContent = model.description;
+      copy.append(family, title, name, desc);
+      card.append(copy);
+      grid.append(card);
+      const ctx = canvas.getContext("2d"),
+        camera = { angle: -0.52, tilt: 0.62, zoom: 2.65 };
+      let width = 260,
+        height = 210;
+      const project = (x, y, z) => ({
+        x:
+          width / 2 +
+          (x * Math.cos(camera.angle) - z * Math.sin(camera.angle)) *
+            camera.zoom,
+        y:
+          height * 0.74 +
+          ((x * Math.sin(camera.angle) + z * Math.cos(camera.angle)) *
+            Math.sin(camera.tilt) -
+            y * Math.cos(camera.tilt)) *
+            camera.zoom,
+        depth: x * Math.sin(camera.angle) + z * Math.cos(camera.angle),
+      });
+      const art = createSpatialArt(ctx, project, camera);
+      function draw() {
+        if (card.hidden) return;
+        width = canvas.clientWidth;
+        height = canvas.clientHeight;
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        camera.zoom = Math.min(2.65, (width - 35) / (model.radius * 2));
+        art.ring(0, 0, 0, model.radius + 7, "#29404e", 0.8);
+        art.draw({ ...model, shape: model.kind, x: 0, y: 0, z: 0 });
+      }
+      let previous = null;
+      canvas.onpointerdown = (e) => {
+        previous = e.clientX;
+        canvas.setPointerCapture(e.pointerId);
+      };
+      canvas.onpointermove = (e) => {
+        if (previous === null) return;
+        camera.angle += (e.clientX - previous) * 0.012;
+        previous = e.clientX;
+        draw();
+      };
+      canvas.onpointerup = canvas.onpointercancel = () => (previous = null);
+      new ResizeObserver(draw).observe(canvas);
+      cards.push({ model, card, camera, draw });
+    }
+    function filter() {
+      const q = document.querySelector("#search").value.toLowerCase(),
+        family = document.querySelector("#family").value;
+      let count = 0;
+      for (const c of cards) {
+        c.card.hidden =
+          (family !== "all" && c.model.family !== family) ||
+          !`${c.model.kind} ${c.model.name} ${c.model.description}`
+            .toLowerCase()
+            .includes(q);
+        if (!c.card.hidden) {
+          count++;
+          c.draw();
+        }
+      }
+      document.querySelector("#count").textContent =
+        `${count} / ${cards.length} models`;
+    }
+    document.querySelector("#search").oninput = filter;
+    document.querySelector("#family").onchange = filter;
+    document.querySelector("#orbit").oninput = (e) =>
+      cards.forEach((c) => {
+        c.camera.angle = (Number(e.target.value) * Math.PI) / 180;
+        c.draw();
+      });
+    document.querySelector("#top").onclick = () =>
+      cards.forEach((c) => {
+        c.camera.tilt = Math.PI / 2;
+        c.draw();
+      });
+    document.querySelector("#reset").onclick = () => {
+      document.querySelector("#orbit").value = -30;
+      cards.forEach((c) => {
+        c.camera.angle = -0.52;
+        c.camera.tilt = 0.62;
+        c.draw();
+      });
+    };
+    filter();
+  </script>
+</html>

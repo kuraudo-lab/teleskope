@@ -1237,6 +1237,25 @@
 #ui-root .spatial-view #spatial-effects {
   pointer-events: none;
 }
+#ui-root .spatial-view .family-grid {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: 8px 12px;
+  margin-top: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+#ui-root .spatial-view .family-grid > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+#ui-root .spatial-view .family-grid i {
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--c);
+}
 #ui-root .spatial-view #motion {
   font-size: 12px;
   color: #93a3b4;
