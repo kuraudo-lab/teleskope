@@ -17,6 +17,9 @@ import AdvisorPage from "./components/AdvisorPage.vue";
 import AnalysisPanel from "./components/AnalysisPanel.vue";
 import TopologyView from "./components/TopologyView.vue";
 import SpatialView from "./components/SpatialView.vue";
+import WorkspaceShell from "./components/workspace/WorkspaceShell.vue";
+import EksOverview from "./components/workspace/EksOverview.vue";
+import "./workspace.css";
 import {
   readSpatialPreference,
   writeSpatialPreference,
@@ -71,6 +74,22 @@ const spatialActive = computed(
   () => page.value === "overview" && spatialEnabled.value,
 );
 const spatialError = ref("");
+const workspaceActive = computed(() => page.value !== "overview");
+const advisorDomain = ref("all"),
+  nodegroup = ref("all"),
+  inventoryTab = ref("controllers");
+const spatialView = ref<InstanceType<typeof SpatialView>>();
+async function openExplore(value: Resource) {
+  selected.value = null;
+  selectionMissing.value = false;
+  spatialEnabled.value = true;
+  writeSpatialPreference(true);
+  page.value = "overview";
+  await nextTick();
+  if (!spatialView.value?.focusResource(value))
+    spatialError.value =
+      "This resource is not present in the current graph revision.";
+}
 function toggleSpatial() {
   spatialEnabled.value = !spatialEnabled.value;
   writeSpatialPreference(spatialEnabled.value);
@@ -190,7 +209,7 @@ async function toolbarAnalysis() {
   await analysisPanel.value?.run(input, true);
 }
 const selectionMissing = ref(false);
-function selectResource(value: Resource) {
+function selectResource(value: Resource | null) {
   selectionMissing.value = false;
   selected.value = value;
 }
@@ -235,6 +254,8 @@ function menuKeys(event: KeyboardEvent) {
 }
 function selectPage(id: string) {
   page.value = id;
+  selected.value = null;
+  selectionMissing.value = false;
   menu.value = "";
 }
 function syncURL() {
@@ -337,7 +358,215 @@ onUnmounted(() => {
 </script>
 <template>
   <div v-html="symbols" aria-hidden="true"></div>
-  <div class="shell" :class="{ 'spatial-shell': spatialActive }">
+
+  <WorkspaceShell
+    v-if="workspaceActive"
+    :page="page"
+    :snapshot="s.snapshot"
+    :advisor="s.advisor"
+    :sources="s.sources"
+    :mode="boot.mode"
+    :loading="s.loading"
+    :paused="s.paused"
+    v-model:namespace="namespace"
+    :namespaces="namespaces"
+    v-model:domain="advisorDomain"
+    v-model:nodegroup="nodegroup"
+    @navigate="selectPage"
+    @pods="inventoryTab = 'pods'"
+  >
+    <template #actions>
+      <button
+        v-if="canAnalyze"
+        id="analyzeSnapshot"
+        :disabled="s.loading || s.analyzing"
+        @click="toolbarAnalysis"
+      >
+        Analyze with AI
+      </button>
+      <div id="exportMenu" class="export" :class="{ open: exportOpen }">
+        <button
+          id="exportReport"
+          aria-haspopup="menu"
+          :aria-expanded="exportOpen"
+          @click="exportOpen = !exportOpen"
+        >
+          Export
+        </button>
+        <div class="export-menu" role="menu">
+          <button
+            role="menuitem"
+            data-export-format="json"
+            @click="exportReport('json')"
+          >
+            JSON</button
+          ><button
+            role="menuitem"
+            data-export-format="markdown"
+            @click="exportReport('markdown')"
+          >
+            Markdown
+          </button>
+        </div>
+      </div>
+      <button
+        id="themeToggle"
+        :aria-label="`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`"
+        @click="toggleTheme"
+      >
+        {{ theme === "dark" ? "Light" : "Dark" }}
+      </button>
+      <button
+        v-if="boot.mode === 'live'"
+        data-target="events"
+        @click="selectPage('events')"
+      >
+        Events · {{ eventStatus.label }}
+      </button>
+      <button
+        v-if="boot.mode === 'live' && !recorded"
+        id="pause-updates"
+        :aria-pressed="s.paused"
+        @click="store.pause(!s.paused)"
+      >
+        {{ s.paused ? "Resume page updates" : "Pause updates" }}
+      </button>
+    </template>
+    <template #alerts
+      ><p v-if="s.error || exportError" role="alert" class="notice">
+        {{ s.error || exportError }}
+      </p></template
+    >
+    <AdvisorPage
+      v-if="page === 'advisor'"
+      :report="s.advisor"
+      v-model:domain="advisorDomain"
+      @navigate="selectPage"
+      ><template #analysis
+        ><AnalysisPanel
+          ref="analysisPanel"
+          :key="analysisPage"
+          :saved="savedAnalysis"
+          :page="analysisPage"
+          :request="analysisRequest"
+          :available="
+            canAnalyze &&
+            [
+              'advisor',
+              'eks',
+              'nodes',
+              'workloads',
+              'network',
+              'storage',
+              'security',
+            ].includes(analysisPage)
+          "
+          :busy="s.analyzing"
+          :analyze="store.analyze" /></template
+    ></AdvisorPage>
+    <NodeWatch
+      v-else-if="page === 'eks-node-watch'"
+      :snapshot="s.snapshot"
+      :sources="s.sources"
+      :mode="boot.mode"
+      :paused="s.paused"
+      :loading="s.loading"
+      :error="s.error"
+      v-model:nodegroup="nodegroup"
+    />
+    <EksOverview
+      v-else-if="page === 'eks'"
+      :snapshot="s.snapshot"
+      :advisor="s.advisor"
+      :projection="s.eksProjection"
+      @navigate="selectPage"
+      ><template #analysis
+        ><AnalysisPanel
+          ref="analysisPanel"
+          :key="analysisPage"
+          :saved="savedAnalysis"
+          :page="analysisPage"
+          :request="analysisRequest"
+          :available="
+            canAnalyze &&
+            [
+              'advisor',
+              'eks',
+              'nodes',
+              'workloads',
+              'network',
+              'storage',
+              'security',
+            ].includes(analysisPage)
+          "
+          :busy="s.analyzing"
+          :analyze="store.analyze" /></template
+    ></EksOverview>
+    <div
+      v-else-if="page === 'events'"
+      class="workspace-page"
+      data-section="events"
+    >
+      <main>
+        <div class="page-head">
+          <div>
+            <div class="eyebrow">WORKSPACE / PUBLICATION EVENTS</div>
+            <h1>Recent events</h1>
+          </div>
+        </div>
+        <div id="live-event-list" class="live-event-list">
+          <div
+            v-for="(event, index) in [...s.events].reverse()"
+            :key="index"
+            class="live-event"
+          >
+            <time>{{ event.at }}</time
+            ><span>{{ eventKind(event) }}</span
+            ><strong>{{ event.level }}</strong
+            ><span>{{ event.source }}</span
+            ><span>{{ event.message }}</span>
+          </div>
+          <p v-if="!s.events.length" class="empty">No events yet</p>
+        </div>
+      </main>
+    </div>
+    <ResourcePage
+      v-else
+      :key="page"
+      :page="page"
+      :snapshot="s.snapshot"
+      :projection="s.eksProjection"
+      :graph="s.graph"
+      v-model:namespace="namespace"
+      :namespaces="namespaces"
+      v-model:inventory-tab="inventoryTab"
+      @select="selectResource"
+      @explore="openExplore"
+      @navigate="selectPage"
+      ><template #analysis
+        ><AnalysisPanel
+          ref="analysisPanel"
+          :key="analysisPage"
+          :saved="savedAnalysis"
+          :page="analysisPage"
+          :request="analysisRequest"
+          :available="
+            canAnalyze &&
+            [
+              'advisor',
+              'eks',
+              'nodes',
+              'workloads',
+              'network',
+              'storage',
+              'security',
+            ].includes(analysisPage)
+          "
+          :busy="s.analyzing"
+          :analyze="store.analyze" /></template
+    ></ResourcePage>
+  </WorkspaceShell>
+  <div v-else class="shell" :class="{ 'spatial-shell': spatialActive }">
     <header v-if="spatialActive" class="spatial-topbar">
       <div class="spatial-brand">
         <span class="spatial-logo" aria-hidden="true"></span>teleskope
@@ -351,6 +580,7 @@ onUnmounted(() => {
         <button @click="selectPage('workloads')">Inventory</button>
         <button @click="selectPage('advisor')">Advisor</button>
         <button @click="selectPage('eks-node-watch')">Node watch</button>
+        <button @click="selectPage('eks')">EKS</button>
       </nav>
       <div class="spatial-header-right">
         <button
@@ -553,6 +783,7 @@ onUnmounted(() => {
     </p>
     <p v-if="spatialError" class="error" role="status">{{ spatialError }}</p>
     <SpatialView
+      ref="spatialView"
       v-if="page === 'overview' && spatialEnabled"
       :graph="s.graph"
       :snapshot="s.snapshot"
@@ -574,81 +805,9 @@ onUnmounted(() => {
       :resource="resource"
       @select="selectResource"
     />
-    <main v-else class="workspace-main report-page">
-      <section class="section active stack" :data-section="page">
-        <AnalysisPanel
-          ref="analysisPanel"
-          :key="analysisPage"
-          :saved="savedAnalysis"
-          :page="analysisPage"
-          :request="analysisRequest"
-          :available="
-            canAnalyze &&
-            [
-              'advisor',
-              'eks',
-              'nodes',
-              'workloads',
-              'network',
-              'storage',
-              'security',
-            ].includes(analysisPage)
-          "
-          :busy="s.analyzing"
-          :analyze="store.analyze"
-        />
-        <AdvisorPage v-if="page === 'advisor'" :report="s.advisor" />
-        <div v-else-if="page === 'events'" class="panel">
-          <h3>Recent events</h3>
-          <div id="live-event-list" class="body live-event-list">
-            <div
-              v-for="(event, index) in [...s.events].reverse()"
-              :key="index"
-              class="live-event"
-            >
-              <time>{{ event.at }}</time
-              ><span>{{ eventKind(event) }}</span
-              ><strong>{{ event.level }}</strong
-              ><span>{{ event.source }}</span
-              ><span>{{ event.message }}</span>
-            </div>
-            <p v-if="!s.events.length">No events yet</p>
-          </div>
-        </div>
-        <NodeWatch
-          v-else-if="page === 'eks-node-watch'"
-          :snapshot="s.snapshot"
-          :sources="s.sources"
-          :mode="boot.mode"
-          :paused="s.paused"
-          :loading="s.loading"
-          :error="s.error"
-        />
-        <template v-else>
-          <div v-if="page === 'eks-upgrades'" class="node-watch-entry">
-            <span
-              >Monitor node replacement, Pod migration, and ASG activity</span
-            ><button
-              class="action-button"
-              @click="selectPage('eks-node-watch')"
-            >
-              Open Node watch
-            </button>
-          </div>
-          <ResourcePage
-            :key="page"
-            :page="page"
-            :snapshot="s.snapshot"
-            :projection="s.eksProjection"
-            :namespace="namespace"
-            @select="selectResource"
-          />
-        </template>
-      </section>
-    </main>
   </div>
   <DetailDrawer
-    v-if="selected"
+    v-if="selected && !workspaceActive"
     :selected="selected"
     :missing="selectionMissing"
     :snapshot="s.snapshot"

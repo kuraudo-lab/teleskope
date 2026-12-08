@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { identity } from "../domain/workspace";
 import type { Resource } from "../runtime/types";
 defineProps<{
+  selected?: Resource | null;
   id: string;
   headers: string[];
   rows: { resource: Resource; cells: string[] }[];
@@ -21,6 +23,9 @@ defineEmits<{ select: [resource: Resource] }>();
         <tr
           v-for="(row, index) in rows"
           :key="row.resource.uid || index"
+          :class="{
+            selected: selected && identity(selected) === identity(row.resource),
+          }"
           tabindex="0"
           @click="$emit('select', row.resource)"
           @keydown.enter="$emit('select', row.resource)"

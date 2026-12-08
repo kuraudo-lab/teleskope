@@ -1106,6 +1106,24 @@ export function createSpatialRenderer(root, initial) {
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
   return {
+    focusResource(resource) {
+      const n = nodes.find((n) =>
+        resource.uid
+          ? n.detail.uid === resource.uid || n.graphNode.uid === resource.uid
+          : n.name === resource.name &&
+            n.ns === (resource.namespace || "") &&
+            n.kind.toLowerCase() === String(resource.kind || "").toLowerCase(),
+      );
+      if (!n) return false;
+      onlyIssues = false;
+      familyFilter = null;
+      $("#issues").setAttribute("aria-pressed", "false");
+      $("#search").value = "";
+      select(n.id);
+      focus(n);
+      renderNavigation();
+      return true;
+    },
     update,
     dispose() {
       saveView();

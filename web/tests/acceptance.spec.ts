@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { actions } from "./workspace-navigation";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -17,6 +18,7 @@ test("same production bundle works in offline HTML without network", async ({
   await page.locator('[data-target="workloads"]').click();
   await expect(page.locator("#workloadsTable tbody tr").first()).toBeVisible();
   const download = page.waitForEvent("download");
+  await actions(page);
   await page.locator("#exportReport").click();
   await page.locator('[data-export-format="json"]').click();
   expect((await download).suggestedFilename()).toMatch(/\.json$/);

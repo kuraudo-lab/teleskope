@@ -19,14 +19,14 @@ it("preserves selection across publications and explicitly retires removed nodes
   expect(wrapper.text()).not.toContain("SELECTED");
   expect(wrapper.findAll("button.node")).toHaveLength(2);
   await wrapper.find('[data-node="worker-b"]').trigger("click");
-  expect(wrapper.find(".detail").text()).toContain("worker-b");
+  expect(wrapper.find(".inspector").text()).toContain("worker-b");
   const updated = structuredClone(snapshot);
   updated.kubernetes!.nodes[1].ready = "True";
   await wrapper.setProps({ snapshot: updated });
   expect(
     wrapper.find('[data-node="worker-b"]').attributes("aria-pressed"),
   ).toBe("true");
-  expect(wrapper.find(".detail").text()).toContain("Ready · Uncordoned");
+  expect(wrapper.find(".inspector").text()).toContain("Ready · Uncordoned");
   updated.kubernetes!.nodes = [];
   await wrapper.setProps({ snapshot: structuredClone(updated) });
   expect(wrapper.text()).toContain(
@@ -54,6 +54,6 @@ it("supports search, keyboard details, empty results and honest activity coverag
   expect(wrapper.findAll("button.node")).toHaveLength(0);
   expect(wrapper.text()).toContain("No matching nodes");
   expect(wrapper.text()).toContain("Launching i-new");
-  expect(wrapper.text()).toContain("Paused");
+  expect(wrapper.text()).toContain("Updates paused");
   wrapper.unmount();
 });

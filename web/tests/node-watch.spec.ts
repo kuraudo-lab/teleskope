@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { actions, navigate } from "./workspace-navigation";
 import { watchFixture } from "../src/domain/node-watch.fixture";
 
 for (const width of [1440, 390]) {
@@ -18,13 +19,15 @@ for (const width of [1440, 390]) {
     });
     await page.goto("/?page=eks-node-watch");
     await expect(page.locator("button.node")).toHaveCount(2);
-    await expect(page.getByLabel("Namespace", { exact: true })).toBeDisabled();
+    await expect(page.locator(".stats")).toContainText("Cluster-wide");
     await expect(page.locator(".activity")).toContainText("Launching i-new");
     await expect(page.locator(".watch")).not.toContainText("SELECTED");
-    await expect(page.locator(".node path").first()).toHaveAttribute("d", /Q/);
+    await expect(page.locator(".node canvas").first()).toBeVisible();
     for (const theme of ["dark", "light"]) {
-      if ((await page.locator("html").getAttribute("data-theme")) !== theme)
+      if ((await page.locator("html").getAttribute("data-theme")) !== theme) {
+        await actions(page);
         await page.locator("#themeToggle").click();
+      }
       expect(
         await page
           .locator(".watch")
@@ -37,14 +40,14 @@ for (const width of [1440, 390]) {
     await node.press("Escape");
     await expect(page.getByRole("tooltip")).toHaveCount(0);
     await page.locator('[data-node="worker-b"]').click();
-    await expect(page.locator(".detail")).toContainText("worker-b");
+    await expect(page.locator(".inspector")).toContainText("worker-b");
     snapshot = structuredClone(snapshot);
     snapshot.kubernetes!.nodes[1].ready = "True";
     revision++;
     await page.evaluate(() =>
       document.dispatchEvent(new Event("teleskope:refresh")),
     );
-    await expect(page.locator(".detail .status-line")).toContainText(
+    await expect(page.locator(".inspector .status-line")).toContainText(
       "Ready · Uncordoned",
     );
     snapshot.kubernetes!.nodes = [];
@@ -86,8 +89,8 @@ for (const width of [1440, 390]) {
     await expect(page.locator('[data-node="b02"]')).toContainText("NotReady");
     await expect(page.locator('[data-node="s03"]')).toContainText("Unknown");
     await page.locator('[data-node="a03"]').click();
-    await expect(page.locator(".detail")).toContainText("ami-demo-v17");
-    await expect(page.locator(".detail")).toContainText(
+    await expect(page.locator(".inspector")).toContainText("ami-demo-v17");
+    await expect(page.locator(".inspector")).toContainText(
       "2 Pods are terminating",
     );
     await page.getByLabel("Filter node group").selectOption("system-workers");

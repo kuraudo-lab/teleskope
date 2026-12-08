@@ -13,6 +13,7 @@ export interface Snapshot {
   source?: { mode?: string };
   kubernetes?: Record<string, any>;
   eks?: Record<string, any>;
+  aws?: Record<string, any>;
   coverage?: Resource[];
 }
 export interface Graph {

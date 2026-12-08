@@ -566,8 +566,8 @@ test("mock workspace preserves selection and world focus across views, reload an
     .click();
   await expect(page.locator('[data-section="advisor"]')).toBeVisible();
   await page
-    .locator("#nav")
-    .getByRole("button", { name: "Overview", exact: true })
+    .locator(".app-header")
+    .getByRole("button", { name: "Explore", exact: true })
     .click();
   await expect(scene).toHaveAttribute("data-selected", selected!);
   await expect(page.locator("#inspector.selected")).toBeVisible();

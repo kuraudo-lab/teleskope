@@ -11,6 +11,10 @@ const emit = defineEmits<{
 }>();
 const root = ref<HTMLElement>();
 let renderer: ReturnType<typeof createSpatialRenderer> | undefined;
+defineExpose({
+  focusResource: (resource: Record<string, any>) =>
+    renderer?.focusResource(resource) ?? false,
+});
 onMounted(() => {
   try {
     renderer = createSpatialRenderer(root.value!, props);

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Teleskope · Workspace design review</title>
+    <link rel="stylesheet" href="./src/gallery/workspace-review.css" />
+  </head>
+  <body>
+    <div class="review-bar">
+      <span><i></i> 静态设计评审 <b>03</b><em>示例数据 · 不连接集群</em></span>
+      <div>
+        <span id="review-page"></span
+        ><button id="toggle-inspector" aria-pressed="true">选中状态</button
+        ><button id="toggle-notes" aria-pressed="false">设计说明</button>
+      </div>
+    </div>
+    <header class="app-header">
+      <div class="brand">
+        <svg viewBox="0 0 30 30" fill="none">
+          <circle cx="15" cy="15" r="10" />
+          <ellipse
+            cx="15"
+            cy="15"
+            rx="16"
+            ry="6"
+            transform="rotate(-38 15 15)"
+          /></svg
+        ><strong>teleskope</strong>
+      </div>
+      <button class="cluster-link" data-page="eks">
+        ◇ <b>demo-eks</b><small>eu-west-1</small>
+      </button>
+      <nav aria-label="Workspace pages">
+        <span class="existing">Explore</span
+        ><button data-page="inventory">Inventory</button
+        ><button data-page="advisor">Advisor</button
+        ><button data-page="watch">Node watch</button
+        ><button data-page="eks">EKS</button>
+      </nav>
+      <div class="source">
+        <i></i>Recorded snapshot <span>08 Dec · 03:00 UTC</span>
+      </div>
+    </header>
+    <div class="workspace">
+      <aside class="navigator" id="navigator"></aside>
+      <main id="main"></main>
+      <aside class="inspector" id="inspector"></aside>
+    </div>
+    <aside id="design-notes" class="design-notes" hidden></aside>
+    <div id="review-toast" class="review-toast" role="status" hidden></div>
+    <script type="module" src="./src/gallery/workspace-review.js"></script>
+  </body>
+</html>

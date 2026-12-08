@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { navigate, actions } from "./workspace-navigation";
 
 test("recorded report navigation, workload search, details and theme", async ({
   page,
@@ -9,13 +10,14 @@ test("recorded report navigation, workload search, details and theme", async ({
   await expect(page.locator("#title")).not.toHaveText(
     "Waiting for first snapshot",
   );
-  await page.getByRole("button", { name: "Kubernetes", exact: true }).click();
-  await page.locator('[data-target="workloads"]').click();
+  await navigate(page, "workloads");
   await page.locator("#workloadSearch").fill("aws-node");
   await page.locator("#workloadSearchResults button").first().click();
-  await expect(page.locator("#drawer")).toHaveClass(/open/);
-  await expect(page.locator("#drawerBody")).toContainText("Images");
+  await expect(page.locator(".workspace-ui .inspector")).toContainText(
+    "Images",
+  );
   const theme = await page.locator("html").getAttribute("data-theme");
+  await actions(page);
   await page.locator("#themeToggle").click();
   await expect(page.locator("html")).not.toHaveAttribute(
     "data-theme",
@@ -77,10 +79,13 @@ test("every resource page renders and topology survives remount and URL state", 
     ],
   ] as const) {
     for (const id of ids) {
-      await page.getByRole("button", { name: group, exact: true }).click();
-      await page.locator(`[data-target="${id}"]`).click();
+      await navigate(page, id);
       await expect(
-        page.locator(`[data-section="${id}"] table`).first(),
+        page
+          .locator(
+            id === "eks" ? ".cluster-map" : `[data-section="${id}"] table`,
+          )
+          .first(),
       ).toBeVisible();
     }
   }
@@ -148,8 +153,7 @@ test("configured analysis uses the selected page scope and survives page navigat
     });
   });
   await page.goto("/");
-  await page.getByRole("button", { name: "Kubernetes", exact: true }).click();
-  await page.locator('[data-target="workloads"]').click();
+  await navigate(page, "workloads");
   await page.locator('[data-analyze-page="workloads"]').click();
   await expect(page.locator("#analysisBody-workloads")).toContainText(
     "Scoped result",
@@ -157,8 +161,7 @@ test("configured analysis uses the selected page scope and survives page navigat
   expect(scope.scope.pageId).toBe("workloads");
   expect(scope.revision).toBeGreaterThan(0);
   await page.locator('[data-target="advisor"]').click();
-  await page.getByRole("button", { name: "Kubernetes", exact: true }).click();
-  await page.locator('[data-target="workloads"]').click();
+  await navigate(page, "workloads");
   await expect(page.locator("#analysisBody-workloads")).toContainText(
     "Scoped result",
   );
