@@ -1,48 +1,48 @@
 # Experimental spatial explorer
 
-The Overview toolbar includes **Enable spatial (experimental)**. It is off by default. The **EXPERIMENTAL · ON** badge in the spatial header immediately remounts the existing topology view, including its URL-based search, projection and camera settings. The preference is stored under `teleskope.experimental.spatial` in browser local storage; if storage is blocked, switching still works for the current page. No server or cluster setting changes.
+The Overview toolbar includes **Enable spatial (experimental)**. It is off by default. Enabling the explorer opens **Top view**; **Spatial** preserves orbit, tilt and semantic zoom. **Classic view** returns to the existing topology. The enable preference uses `teleskope.experimental.spatial` in local storage. `?view=top` and `?view=spatial` also enter the explorer. No server or cluster settings change.
 
-The implementation follows the approved [interactive mock](mockups/topology-spatial-explorer.html): dark namespace platforms, type-specific resource silhouettes, pan/orbit/zoom, progressive resource reveal, one-hop relations, neighbor traversal and a scrollable four-section inspector. Experimental mode replaces the entire report navbar and toolbar with the mock’s 68px Teleskope header, Workspace / Spatial explorer breadcrumb, experiment badge and source label. The canvas fills the remaining viewport without outer margins. The badge switches back to classic mode. Classic namespace/resource filters and page navigation are restored on exit; their hidden state does not constrain spatial browsing. The spatial workspace keeps its own dark palette even when the report uses the light theme.
+The workspace follows the approved [page mock](../web/spatial-review.html): a 57px global header, 184px resource navigator, flat namespace boundaries, edge-aligned camera controls, and a 292px inspector that appears on selection. Explore, Inventory, Advisor and Node watch remain accessible. Graph returns to the existing topology; Table opens the workload inventory. The explorer keeps its dark palette independently of the classic report theme.
 
 ## Interaction
 
-- Drag to pan; Shift-drag or Q/E to orbit; wheel or +/- to zoom around the pointer.
-- Select a resource for details; double-click or Focus resource to center it.
-- Zoom has three semantic levels. Below **65%**, only namespace models (plus a separate Cluster scope group) and resource counts are shown. From **65% to below 125%**, workloads, Services and primary infrastructure appear. At **125% and above**, Pods and supporting resources join them. Fit all returns to the namespace overview.
-- Click a namespace model or its navigator entry to expand and center its primary resources. Search lists all matching graph resources regardless of zoom and focuses a result at detail level. Selecting an explicit relationship also reveals its immediate context at resource/detail levels.
-- Zooming back to namespace level collapses all resource entities and their relationship lines, including the current selection. Its inspector stays open; Focus resource returns to detail level without losing that selection.
-- Primary resources occupy the center of each namespace and supporting resources fill outward. Zooming toward a namespace model reveals resources around that same position; crossing levels does not relayout entities.
-- Level changes morph over approximately 420 ms: namespace models shrink and fade while primary resources spread from their centers; supporting resources emerge from their recorded owner when available, otherwise from the namespace center. Shrinking reverses the movement. Scale, opacity, labels, relationship endpoints and hit targets follow the rendered pose, while graph coordinates and identities remain unchanged. Rapid direction changes retarget from the current pose. Only sufficiently visible models are selectable.
-- Use the namespace islands and resource search to narrow the view.
-- Following an explicit relationship can reveal its selected object and one-hop context across the overview filters.
-- Follow Relations to traverse the actual graph; Back returns to previous selections. Fit all resets the camera and local filters.
-- Top view changes projection. Keyboard arrows pan a focused canvas; Escape clears selection. Search results, detail tabs and relationship buttons work with the keyboard.
-- On narrow screens, Resources opens the navigator and details appear in a bottom panel. Camera interpolation respects reduced motion.
-- **Motion** pauses relationship animation and switches level/camera transitions to immediate changes. Moving highlights illustrate direction only, never measured traffic. Undirected relations use a soft pulse without a traveling highlight. System reduced-motion preferences disable these effects, including when changed while the view is open. Finite morph frames stop once settled, and pending transitions settle when hidden/offscreen.
+- Drag to pan; wheel or +/- to zoom. In Spatial mode, Shift-drag or Q/E changes the orbit. Arrow keys pan a focused canvas; Escape clears selection.
+- Select a resource for details; double-click or Focus centers it. Search by name, kind or namespace; `/` focuses search. Search includes resources hidden by semantic zoom.
+- Below **65%** zoom, namespaces and counts replace resource entities. In Spatial mode, **65–125%** reveals primary resources and **125%+** reveals Pods and supporting objects. Top view displays all resource types once namespaces expand.
+- Namespace entries focus their scope. Resource-family buttons and With issues filter the map. A selected object and its direct graph neighbors remain visible when traversing relationships across filters.
+- Fit all clears selection and the namespace/issue filters, then fits the actual namespace bounds. The family filter is retained. The resulting zoom depends on the graph and viewport dimensions.
+- Top view and Spatial preserve selection, scale and the world point at the viewport center when changing projection. Spatial restores the previous orbit. Selection, camera, projection, detail tab and filters survive navigation and reload within the browser session, scoped by cluster. Restoration waits for an actual graph publication.
+- Relations toggles relationship lines. The inspector's Relations tab traverses actual graph neighbors; Back returns to previous selections within the mounted explorer.
+- On narrow screens, Resources opens the navigator and the inspector occupies the bottom portion of the workspace. The canvas resizes above it.
+- Motion pauses directional cues and makes camera/level changes immediate. System reduced-motion preferences disable animation. Cues indicate graph direction, never measured traffic.
+
+## Layout and models
+
+Namespace sizes follow their resource counts. Unequal scopes pack into columns with 24 world-unit gutters instead of reserving a largest-scope cell for every namespace. Ownership and resolved neighbors are placed near each other. Zoom transitions animate poses without changing permanent graph slots or identities.
+
+The [65-kind model catalog](spatial-resource-models.md) uses shallow semantic symbols shared by the production explorer and model gallery. Deployment uses offset instance cards with a static update mark. Decorative layers do not represent replica counts or health. The gallery retains the previous detailed models for comparison. Unknown kinds use a neutral fallback.
+
+Namespace boundaries are flat and the background has no ground grid or thick pedestals. Labels truncate to the available screen width; hovering reveals full identity, and selected details retain the full name. Unrelated resources dim while selected neighbors remain legible.
 
 ## Data and compatibility
 
-The view consumes the same accepted graph/snapshot publication as the classic view. Stable graph IDs identify resources; inventory details are matched by UID and kind/namespace, with name matching only when the graph has no UID. A recreated resource with a new UID cannot inherit the old selection's details. Updates retain camera, selection, inspector section and scroll; deleting the selected graph node clears the inspector and displays a removal notice.
+The view consumes the same graph/snapshot publication as classic topology. Inventory details match by UID and kind/namespace, using names only when a graph node has no UID. A replacement UID cannot inherit the old resource's details. Accepted updates retain camera, selection, detail tab and scroll; removing the selected graph node clears the inspector and reports its removal.
 
-Relations preserve direction, kind, provider, freshness and evidence. The overview draws no edges; selection draws only incident straight lines. Platform placement represents scope, not a network connection. Type silhouettes are symbolic, not replica or connection counters.
-
-The ground grid is derived from the inverse projection of the viewport corners, including camera pan, orbit and tilt. Its spacing adapts to zoom to keep line density and drawing work bounded. There is no fixed world-sized grid boundary, so large graph layouts, distant zoom and panning do not expose a grid edge.
-
-Resource miniatures use a [65-kind semantic model catalog](spatial-resource-models.md), with beveled metal bodies, ceramic insets, family-colored accents and soft contact shadows. Nodes are server cabinets; EC2 instances are compute blades; Nodegroups and Clusters have distinct multi-server compositions. Workload controllers, routing objects, storage resources, configuration, credentials, permissions, policies and extension types each have their own recipe. StatefulSets show ordered runtime capsules attached to storage, while PersistentVolumes are separate disk models. Type aliases and casing are normalized before choosing a model; unsupported kinds use an explicit neutral fallback. Background miniatures fade as complete objects so their surfaces remain opaque. Selected relations use fine gradient strokes, endpoint ports and static direction chevrons; inferred relations retain a dashed core.
+Top-view overviews draw in-scope ownership/resolved relationships for graphs of at most 200 resources. Selecting a resource shows its direct relationships, including cross-scope edges. Spatial and larger graph overviews reveal edges on selection. Declared and inferred relationships are dashed; direction and evidence remain available in the inspector. Scope placement is not itself a connection.
 
 Inspector sections:
 
-- **Overview:** recorded metric series and their semantics, runtime summary, available conditions, advisor findings and direct relationships.
-- **Config:** actual identity, container images/status/resources, scheduling, rollout, volumes, labels and annotations where available.
-- **Events:** resource-scoped Kubernetes events if present; otherwise explicit missing coverage, plus collection source state. Collector log entries are not relabeled as Kubernetes resource events.
-- **Relations:** navigable neighbors, object and relationship evidence, graph coverage.
+- **Overview:** direct relationships, collected runtime fields, configuration/metrics, expandable evidence and raw resource data.
+- **Config:** identity, containers, images, resources, scheduling, rollout, volumes, labels and annotations where collected.
+- **Events:** resource-scoped Kubernetes events or an explicit missing-coverage message; collector logs are not relabeled as Kubernetes events.
+- **Relations:** navigable neighbors, object/relationship evidence and graph coverage.
 
-No synthetic demo data is used in production. Configuration requests/limits are labeled declared; a single snapshot sample never becomes a trend. Actual usage, probes, events and other unavailable fields remain explicitly unavailable. All inventory-derived HTML is escaped.
+Supported or unknown Advisor assessments do not create warnings merely because a finding reference exists. Unsupported assessments and recorded unhealthy resource states still warn. Configuration requests and limits retain declared semantics; one snapshot sample never becomes a trend. No production data is fabricated. Inventory-derived HTML is escaped.
 
-The renderer and styles are isolated from the existing topology. Relationship effects use a separate canvas capped at 30 frames per second, without redrawing the settled scene. They stop during a morph, with no selected relationships, when paused, when hidden/offscreen, or under reduced motion. During a morph, static relationship lines follow the moving endpoints. Offscreen resource slots remain culled so a large namespace does not draw every resource gathered at its center. Mounting owns its observers, event listeners and animation frames; unmounting disposes them. Canvas initialization/update failure disables the experiment and restores classic view. Archived reports remain self-contained with no CDN, WebGL, or new package dependency. The same cluster view is also available when drilling down from Hub.
+The renderer is component-owned and isolated from classic topology. Animation effects use a separate canvas capped at 30 fps and stop when paused, hidden/offscreen, during morph transitions, or under reduced motion. Offscreen resources are culled. Unmounting disposes observers, listeners and animation frames. Canvas failure restores classic topology. Offline reports remain self-contained, without a CDN, WebGL or new package dependency.
 
 ## Validation and remaining graduation work
 
-Unit tests cover identity/recreation, deterministic ordering, health uncertainty, metric semantics, event association, HTML escaping, empty graphs, denied storage, semantic zoom thresholds, and viewport grid coverage across extreme pan, zoom, tilt and rotation. Browser tests cover the default-off/persistence/rollback path, classic URL preservation, real resource details, traversal, filtering, camera controls, mobile bounds, publication continuity, deletion, unsupported Canvas fallback, isolated animation, pause/resume, dynamic reduced-motion changes, animation cleanup, level transitions with a retained selection, and actual grid pixels in every viewport corner on the large graph fixture. Existing classic view and navigation acceptance tests remain applicable.
+Unit tests cover graph identity/recreation, deterministic unequal-scope packing, non-overlap, supported/unsupported assessments, metric semantics, event association, HTML escaping, empty graphs and denied storage. Browser tests cover all 65 models, selection and traversal, projection continuity, reload/navigation restoration, family filtering, live publication updates, deletion, mobile bounds and navigation, Canvas fallback, isolated animation, reduced motion, reversible level transitions and large-graph panning. Existing classic, Hub, offline and navigation acceptance tests remain applicable.
 
-This feature stays experimental: large-graph spatial performance and label occlusion need further acceptance work, touch pinch is not implemented, and the canvas itself has no per-object screen-reader semantics (the DOM resource navigator and Relations provide an alternative). The default classic graph/table remains available throughout.
+The feature remains experimental. Large-graph performance and label occlusion need further acceptance work, touch pinch is not implemented, and canvas objects have no individual screen-reader semantics; the DOM resource navigator and Relations provide an alternative.

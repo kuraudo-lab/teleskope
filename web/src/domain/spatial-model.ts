@@ -43,7 +43,11 @@ export interface SpatialNode extends Resource {
   issue: boolean;
   primary: boolean;
 }
-export function resourceHealth(node: Resource, detail: Resource) {
+export function resourceHealth(
+  node: Resource,
+  detail: Resource,
+  advisor: Resource = {},
+) {
   const state = String(
     detail.phase ||
       detail.ready ||
@@ -52,7 +56,15 @@ export function resourceHealth(node: Resource, detail: Resource) {
       "",
   ).toLowerCase();
   if (
-    (node.findingRefs || []).length ||
+    (node.findingRefs || []).some((ref: string) =>
+      advisor.capabilities?.some(
+        (f: Resource) =>
+          `${f.ruleId}::${f.scope}` === ref &&
+          ["warning", "error", "unsupported", "deprecated"].includes(
+            String(f.assessment || f.status || f.severity).toLowerCase(),
+          ),
+      ),
+    ) ||
     ["pending", "failed", "false", "warning", "degraded", "notready"].includes(
       state,
     ) ||
@@ -137,7 +149,7 @@ export function buildSpatialModel(input: SpatialInput) {
       const displayKind = detail.kind || kind || "Resource",
         model = spatialModelFor(displayKind, g.kind, !!detail.crdName),
         shape = model.kind,
-        health = resourceHealth(g, detail);
+        health = resourceHealth(g, detail, input.advisor);
       return {
         id: g.id,
         name: g.name || g.id,
@@ -146,10 +158,10 @@ export function buildSpatialModel(input: SpatialInput) {
         shape,
         color: model.color,
         family: model.family,
-        radius: model.radius,
-        height: model.height,
+        radius: 20,
+        height: 7,
         x: 0,
-        y: shape === "Pod" ? 8 : 4,
+        y: 0,
         z: 0,
         detail,
         graphNode: g,
@@ -182,25 +194,46 @@ export function buildSpatialModel(input: SpatialInput) {
   const groups = [...new Set(nodes.map((n) => n.ns))].sort();
   const sizes = groups.map((ns) => {
     const count = nodes.filter((n) => n.ns === ns).length;
-    const cols = Math.max(3, Math.ceil(Math.sqrt(count)));
+    const cols = Math.max(2, Math.ceil(Math.sqrt(count)));
     return {
       ns,
       cols,
       rows: Math.ceil(count / cols),
-      width: cols * 100 + 60,
-      depth: Math.max(240, Math.ceil(count / cols) * 95 + 90),
+      width: cols * 112 + 32,
+      depth: Math.ceil(count / cols) * 88 + 58,
     };
   });
-  const columns = Math.max(1, Math.ceil(Math.sqrt(groups.length))),
-    cellW = Math.max(420, ...sizes.map((s) => s.width)) + 90,
-    cellD = Math.max(300, ...sizes.map((s) => s.depth)) + 90;
-  const spaces = sizes.map((s, i) => ({
+  // Pack unequal namespaces into the shortest column; small scopes no longer
+  // reserve a cell as large as the biggest namespace.
+  sizes.sort(
+    (a, b) => b.width * b.depth - a.width * a.depth || a.ns.localeCompare(b.ns),
+  );
+  const columnCount = Math.max(1, Math.ceil(Math.sqrt(sizes.length)));
+  const columns = Array.from({ length: columnCount }, () => ({
+    width: 0,
+    depth: 0,
+  }));
+  const placed = sizes.map((s) => {
+    const col = columns.reduce(
+      (best, c, i) => (c.depth < columns[best].depth ? i : best),
+      0,
+    );
+    const z = columns[col].depth + s.depth / 2;
+    columns[col].width = Math.max(columns[col].width, s.width);
+    columns[col].depth += s.depth + 24;
+    return { s, col, z };
+  });
+  const fullWidth =
+    columns.reduce((sum, c) => sum + c.width, 0) + (columnCount - 1) * 24;
+  const fullDepth = Math.max(0, ...columns.map((c) => c.depth - 24));
+  const spaces = placed.map(({ s, col, z }, i) => ({
     name: s.ns,
     label: s.ns || "Cluster scope",
-    x: ((i % columns) - (columns - 1) / 2) * cellW,
-    z:
-      (Math.floor(i / columns) - (Math.ceil(groups.length / columns) - 1) / 2) *
-      cellD,
+    x:
+      columns.slice(0, col).reduce((sum, c) => sum + c.width + 24, 0) +
+      s.width / 2 -
+      fullWidth / 2,
+    z: z - fullDepth / 2,
     width: s.width,
     depth: s.depth,
     color: ["#79d6be", "#91a9ec", "#b49cd9"][i % 3],
@@ -209,20 +242,43 @@ export function buildSpatialModel(input: SpatialInput) {
     issues: nodes.filter((n) => n.ns === s.ns && n.issue).length,
   }));
   spaces.forEach((space, i) => {
-    const group = nodes
+    const candidates = nodes
       .filter((n) => n.ns === space.name)
       .sort(
         (a, b) =>
           Number(b.primary) - Number(a.primary) || a.id.localeCompare(b.id),
       );
+    const group: SpatialNode[] = [];
+    const visited = new Set<string>();
+    const adjacent = new Map<string, string[]>();
+    edges
+      .filter((e) => e.kind === "ownership" || e.kind === "resolved")
+      .forEach((e) => {
+        adjacent.set(e.a, [...(adjacent.get(e.a) || []), e.b]);
+        adjacent.set(e.b, [...(adjacent.get(e.b) || []), e.a]);
+      });
+    for (const first of candidates) {
+      const queue = [first];
+      while (queue.length) {
+        const node = queue.shift()!;
+        if (visited.has(node.id)) continue;
+        visited.add(node.id);
+        group.push(node);
+        const connected = (adjacent.get(node.id) || [])
+          .sort()
+          .map((id) => byId.get(id)!)
+          .filter((n) => n.ns === space.name && !visited.has(n.id));
+        queue.push(...connected);
+      }
+    }
     // Primary resources occupy the center revealed when zooming into the
     // namespace miniature; supporting resources fill outward at detail level.
     // Positions never change merely because the camera crosses a threshold.
     const slots = Array.from(
       { length: sizes[i].cols * sizes[i].rows },
       (_, j) => ({
-        x: ((j % sizes[i].cols) - (sizes[i].cols - 1) / 2) * 100,
-        z: (Math.floor(j / sizes[i].cols) - (sizes[i].rows - 1) / 2) * 95,
+        x: ((j % sizes[i].cols) - (sizes[i].cols - 1) / 2) * 112,
+        z: (Math.floor(j / sizes[i].cols) - (sizes[i].rows - 1) / 2) * 88 + 14,
       }),
     ).sort(
       (a, b) =>

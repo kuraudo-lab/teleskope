@@ -80,25 +80,25 @@ test("spatial is opt-in, persists, and restores the unchanged classic view", asy
   await page.locator("#topology-search").fill("aws-node");
   await enable(page);
   await expect(page.locator(".spatial-view")).toHaveAttribute(
-    "data-visible-edges",
-    "0",
+    "data-view-mode",
+    "top",
   );
   await expect(page.locator(".spatial-view .left")).toHaveCSS(
     "background-color",
-    "rgba(15, 23, 33, 0.96)",
+    "rgb(16, 23, 30)",
   );
   await page.reload();
   await expect(page.locator(".spatial-view")).toBeVisible();
   await expect(page.locator(".app-topbar")).toHaveCount(0);
-  await expect(page.locator("#nav")).toHaveCount(0);
+  await expect(page.locator("#nav")).toBeVisible();
   await expect(page.locator(".spatial-topbar")).toBeVisible();
   const header = await page.locator(".spatial-topbar").boundingBox();
   expect(header!.x).toBe(0);
   expect(header!.y).toBe(0);
-  expect(header!.height).toBe(68);
+  expect(header!.height).toBe(57);
   const scene = await page.locator(".spatial-view").boundingBox();
   expect(scene!.x).toBe(0);
-  expect(scene!.y).toBe(68);
+  expect(scene!.y).toBe(57);
   expect(scene!.width).toBe(1440);
   await page.locator("#experimentalSpatial").click();
   await expect(page.locator("#topologySvg")).toBeVisible();
@@ -252,6 +252,7 @@ test("relationship motion uses an isolated layer and respects pause and reduced 
   await page.goto("/");
   await enable(page);
   const scene = page.locator(".spatial-view");
+  await page.locator("#spatial").click();
   await expect(scene).toHaveAttribute("data-motion-state", "idle");
   await select(page);
   await expect(scene).toHaveAttribute("data-motion-state", "running");
@@ -306,6 +307,11 @@ test("semantic zoom collapses to namespaces and reveals workloads then Pods", as
   await page.goto("/");
   await enable(page);
   const scene = page.locator(".spatial-view");
+  await page.locator("#spatial").click();
+  for (let i = 0; i < 4; i++) {
+    await page.locator("#minus").click();
+    await page.waitForTimeout(30);
+  }
   await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
   await expect(scene).toHaveAttribute("data-visible-nodes", "0");
   expect(
@@ -337,17 +343,18 @@ test("semantic zoom collapses to namespaces and reveals workloads then Pods", as
   await expect(scene).toHaveAttribute("data-zoom-level", "details");
   await expect(scene).toHaveAttribute("data-selected", selected!);
   await page.locator("#home").click();
-  await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
-  await expect(scene).toHaveAttribute("data-visible-nodes", "0");
+  await expect(scene).toHaveAttribute("data-selected", "");
+  await expect(page.locator("#inspector")).not.toBeVisible();
 });
 
-test("large graphs keep a viewport-wide grid at distant zoom, pan, orbit and resize", async ({
+test("large graphs keep a clean finite viewport at distant zoom, pan, orbit and resize", async ({
   page,
 }, testInfo) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto(pathToFileURL(resolve(".fixtures/large.html")).href);
   await enable(page);
   const scene = page.locator(".spatial-view");
+  await page.locator("#spatial").click();
   await expect(scene).toHaveAttribute("data-zoom-level", "namespaces");
   await expect(scene).toHaveAttribute("data-visible-nodes", "0");
   await page.screenshot({ path: testInfo.outputPath("large-namespaces.png") });
@@ -375,8 +382,7 @@ test("large graphs keep a viewport-wide grid at distant zoom, pan, orbit and res
   ).toBeGreaterThan(0);
   await expect(scene).toHaveAttribute("data-visible-pods", "0");
   await page.screenshot({ path: testInfo.outputPath("large-workloads.png") });
-  // Move the scene well beyond the old +/-1000 world-unit grid, then sample
-  // the real canvas at all four corners: each must still contain grid strokes.
+  // Pan the scene offscreen. The empty canvas stays clear, without the old grid.
   await page.locator("#world").evaluate((c) => {
     c.dispatchEvent(
       new WheelEvent("wheel", {
@@ -392,7 +398,7 @@ test("large graphs keep a viewport-wide grid at distant zoom, pan, orbit and res
         new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }),
       );
   });
-  const cornersHaveGrid = async () => {
+  const cornersAreClear = async () => {
     const counts = await page
       .locator("#world")
       .evaluate((c: HTMLCanvasElement) => {
@@ -410,18 +416,18 @@ test("large graphs keep a viewport-wide grid at distant zoom, pan, orbit and res
           return painted;
         });
       });
-    counts.forEach((n) => expect(n).toBeGreaterThan(30));
+    counts.forEach((n) => expect(n).toBe(0));
   };
-  await cornersHaveGrid();
+  await cornersAreClear();
   await page.locator("#rotate").click();
   await page.waitForTimeout(50);
-  await cornersHaveGrid();
+  await cornersAreClear();
   await page.locator("#top").click();
   await page.waitForTimeout(50);
-  await cornersHaveGrid();
+  await cornersAreClear();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.waitForTimeout(100);
-  await cornersHaveGrid();
+  await cornersAreClear();
 });
 
 test("level morph is visible, reversible, finite and respects motion controls", async ({
@@ -450,6 +456,8 @@ test("level morph is visible, reversible, finite and respects motion controls", 
         }),
       );
     }, zoom);
+  await zoomTo(0.5);
+  await expect(scene).toHaveAttribute("data-morph-state", "settled");
   await zoomTo(0.9);
   await expect(scene).toHaveAttribute("data-morph-state", "running");
   await page.waitForTimeout(140);
@@ -504,4 +512,83 @@ test("level morph is visible, reversible, finite and respects motion controls", 
   await page.waitForTimeout(150);
   expect(await detached!.getAttribute("data-morph-expansion")).toBe(stopped);
   expect(errors).toEqual([]);
+});
+
+test("mock workspace preserves selection and world focus across views, reload and global navigation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/?view=top");
+  const scene = page.locator(".spatial-view");
+  await expect(scene).toHaveAttribute("data-view-mode", "top");
+  await select(page);
+  const selected = await scene.getAttribute("data-selected");
+  await expect(page.locator("#zoom")).toHaveText("155%");
+  const camera = () =>
+    scene.getAttribute("data-camera").then((v) => JSON.parse(v!));
+  const center = (c: any) => {
+    const x = -c.px / c.zoom,
+      z = -c.py / (c.zoom * Math.sin(c.tilt));
+    return [
+      x * Math.cos(c.angle) + z * Math.sin(c.angle),
+      -x * Math.sin(c.angle) + z * Math.cos(c.angle),
+    ];
+  };
+  const before = await camera();
+  await page.locator("#spatial").click();
+  await expect(scene).toHaveAttribute("data-view-mode", "spatial");
+  const after = await camera();
+  center(after).forEach((n, i) => expect(n).toBeCloseTo(center(before)[i], 5));
+  expect(after.zoom).toBe(before.zoom);
+  await expect(scene).toHaveAttribute("data-selected", selected!);
+  await page.locator("#top").click();
+  await expect(scene).toHaveAttribute("data-view-mode", "top");
+  await page.reload();
+  await expect(scene).toHaveAttribute("data-selected", selected!);
+  await expect(scene).toHaveAttribute("data-view-mode", "top");
+  center(await camera()).forEach((n, i) =>
+    expect(n).toBeCloseTo(center(before)[i], 5),
+  );
+  await page.getByRole("button", { name: "Clear selection" }).click();
+  await page.locator('[data-family="Network"]').click();
+  await expect(page.locator('[data-family="Network"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(Number(await scene.getAttribute("data-visible-nodes"))).toBeLessThan(
+    44,
+  );
+  await page.locator('[data-family="Network"]').click();
+  await select(page);
+  await page
+    .locator(".spatial-global-nav")
+    .getByRole("button", { name: "Advisor", exact: true })
+    .click();
+  await expect(page.locator('[data-section="advisor"]')).toBeVisible();
+  await page
+    .locator("#nav")
+    .getByRole("button", { name: "Overview", exact: true })
+    .click();
+  await expect(scene).toHaveAttribute("data-selected", selected!);
+  await expect(page.locator("#inspector.selected")).toBeVisible();
+  const canvas = (await page.locator("#world").boundingBox())!;
+  const nav = (await page.locator(".spatial-view .left").boundingBox())!;
+  const inspector = (await page.locator("#inspector").boundingBox())!;
+  expect(canvas.x).toBeGreaterThanOrEqual(nav.x + nav.width);
+  expect(canvas.x + canvas.width).toBeLessThanOrEqual(inspector.x);
+  expect(inspector.y + inspector.height).toBeLessThanOrEqual(1000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const nodeWatch = await page
+    .locator(".spatial-global-nav")
+    .getByRole("button", { name: "Node watch", exact: true })
+    .boundingBox();
+  expect(nodeWatch!.x + nodeWatch!.width).toBeLessThanOrEqual(390);
+  await expect
+    .poll(async () =>
+      page.locator("#world").evaluate((e) => e.getBoundingClientRect().bottom),
+    )
+    .toBeLessThanOrEqual(500);
+  await expect
+    .poll(async () => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBe(390);
 });

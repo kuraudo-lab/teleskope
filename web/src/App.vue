@@ -63,7 +63,10 @@ const namespaceSelection = computed({
     namespace.value = value;
   },
 });
-const spatialEnabled = ref(readSpatialPreference());
+const spatialEnabled = ref(
+  ["top", "spatial"].includes(url.searchParams.get("view") || "") ||
+    readSpatialPreference(),
+);
 const spatialActive = computed(
   () => page.value === "overview" && spatialEnabled.value,
 );
@@ -71,6 +74,10 @@ const spatialError = ref("");
 function toggleSpatial() {
   spatialEnabled.value = !spatialEnabled.value;
   writeSpatialPreference(spatialEnabled.value);
+  const next = new URL(location.href);
+  if (spatialEnabled.value) next.searchParams.set("view", "top");
+  else next.searchParams.delete("view");
+  history.replaceState(null, "", next);
   spatialError.value = "";
   selected.value = null;
 }
@@ -336,8 +343,15 @@ onUnmounted(() => {
         <span class="spatial-logo" aria-hidden="true"></span>teleskope
       </div>
       <div class="spatial-breadcrumb">
-        Workspace <span>/</span> <b>Spatial explorer</b>
+        <b>{{ cluster.name || k.context || "Kubernetes cluster" }}</b
+        ><small>{{ cluster.region || "" }}</small>
       </div>
+      <nav id="nav" class="spatial-global-nav" aria-label="Main navigation">
+        <button class="active" @click="selectPage('overview')">Explore</button>
+        <button @click="selectPage('workloads')">Inventory</button>
+        <button @click="selectPage('advisor')">Advisor</button>
+        <button @click="selectPage('eks-node-watch')">Node watch</button>
+      </nav>
       <div class="spatial-header-right">
         <button
           id="experimentalSpatial"
@@ -347,7 +361,7 @@ onUnmounted(() => {
           title="Experimental mode is on. Click to return to the classic view."
           @click="toggleSpatial"
         >
-          EXPERIMENTAL · ON
+          Classic view
         </button>
         <span
           >{{
@@ -546,6 +560,8 @@ onUnmounted(() => {
       :sources="s.sources"
       namespace="all"
       resource="all"
+      @classic="toggleSpatial"
+      @inventory="selectPage('workloads')"
       @unavailable="spatialUnavailable"
     />
     <TopologyView

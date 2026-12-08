@@ -96,6 +96,69 @@ describe("spatial model", () => {
     i.graph!.nodes.reverse();
     expect(buildSpatialModel(i).nodes).toEqual(m.nodes);
   });
+  it("distinguishes supported and unknown assessments from actual warnings", () => {
+    const node = { findingRefs: ["rule/v1::cluster"] };
+    const capability = {
+      ruleId: "rule/v1",
+      scope: "cluster",
+      assessment: "supported",
+    };
+    expect(
+      resourceHealth(
+        node,
+        { phase: "Running" },
+        { capabilities: [capability] },
+      ),
+    ).toBe("Healthy");
+    expect(resourceHealth(node, {}, { capabilities: [capability] })).toBe(
+      "Unknown",
+    );
+    capability.assessment = "unknown";
+    expect(
+      resourceHealth(
+        node,
+        { phase: "Running" },
+        { capabilities: [capability] },
+      ),
+    ).toBe("Healthy");
+    capability.assessment = "unsupported";
+    expect(
+      resourceHealth(
+        node,
+        { phase: "Running" },
+        { capabilities: [capability] },
+      ),
+    ).toBe("Warning");
+  });
+  it("packs different namespace sizes without overlap or input-order instability", () => {
+    const i = input();
+    const template = i.graph!.nodes[0];
+    i.graph!.nodes = Array.from({ length: 50 }, (_, n) => ({
+      ...template,
+      id: String(n),
+      scope: {
+        ...template.scope,
+        namespace: n < 40 ? "large" : `small-${n % 3}`,
+      },
+    }));
+    const first = buildSpatialModel(i);
+    for (const a of first.spaces)
+      for (const b of first.spaces) {
+        if (a === b) continue;
+        expect(
+          Math.abs(a.x - b.x) >= (a.width + b.width) / 2 + 23 ||
+            Math.abs(a.z - b.z) >= (a.depth + b.depth) / 2 + 23,
+        ).toBe(true);
+      }
+    for (const n of first.nodes) {
+      const space = first.spaces.find((s) => s.name === n.ns)!;
+      expect(Math.abs(n.x - space.x) + n.radius).toBeLessThan(space.width / 2);
+      expect(Math.abs(n.z - space.z) + n.radius).toBeLessThan(space.depth / 2);
+    }
+    i.graph!.nodes.reverse();
+    expect(buildSpatialModel(i).spaces).toEqual(first.spaces);
+    expect(buildSpatialModel(i).nodes).toEqual(first.nodes);
+  });
   it("never attaches a replacement with the same name but a different UID", () => {
     const i = input();
     i.snapshot.kubernetes!.pods[0].uid = "replacement";

@@ -76,7 +76,7 @@ function metrics(n: SpatialNode) {
         amount = Math.round((amount / 1048576) * 10) / 10;
         unit = "Mi";
       }
-      return `<div class="metric-card"><span>${e(m.label || m.key)}</span><strong>${amount === undefined ? "—" : esc(String(Math.round(amount * 100) / 100))}<small> ${e(unit)}</small></strong>${chart}<span class="metric-note">${e(m.semantic)} · ${e(m.sampling)}</span><span class="metric-note">${e(m.provider)} · ${e(m.freshness)}</span><span class="metric-note">${e(last?.at)}</span></div>`;
+      return `<div class="metric-card"><span>${e(m.label || m.key)}</span><strong>${amount === undefined ? "—" : esc(String(Math.round(amount * 100) / 100))}<small> ${e(unit)}</small></strong>${chart}<span class="metric-note">${e(m.semantic)} · ${e(m.sampling)}</span><details><summary>Source</summary><span class="metric-note">${e(m.provider)} · ${e(m.freshness)} · ${e(last?.at)}</span></details></div>`;
     })
     .join("");
   return (
@@ -119,10 +119,12 @@ function summary(n: SpatialNode): [string, unknown][] {
     ];
   if (n.graphNode.kind === "workload")
     return [
-      ["Desired replicas", r.replicas ?? r.desiredScheduled],
-      ["Ready replicas", r.readyReplicas],
-      ["Available", r.availableReplicas],
-      ["Updated", r.updatedReplicas],
+      [
+        "Desired / ready",
+        (r.replicas ?? r.desiredScheduled) !== undefined
+          ? `${r.replicas ?? r.desiredScheduled} / ${r.readyReplicas ?? "Not collected"}`
+          : undefined,
+      ],
       ["Strategy", r.strategy || r.updateStrategy],
       ["Schedule", r.schedule],
       ["Service account", r.serviceAccountName],
@@ -160,31 +162,40 @@ export function spatialDetails(
     const findingsHTML = findings
       .map(
         (f: Resource) =>
-          `<div class="finding"><b>${e(f.summary || f.title || f.ruleId)}</b><p>${e(f.message || f.reason || f.description)}</p><small>${e(f.ruleId)} · ${e(f.severity || f.status)}</small>${f.recommendation ? `<p>${e(f.recommendation)}</p>` : ""}</div>`,
+          `<div class="finding"><b>${e(f.summary || f.title || f.ruleId)}</b><p>${esc(f.message || f.reason || f.description || (f.constraints || []).join(" "))}</p><small>${e(f.ruleId)} · ${e(f.assessment || f.severity || f.status)}</small>${f.recommendation ? `<p>${e(f.recommendation)}</p>` : ""}</div>`,
       )
       .join("");
+    const present = summary(n).filter(
+      ([, v]) =>
+        v !== undefined &&
+        v !== null &&
+        v !== "" &&
+        (!Array.isArray(v) || v.length),
+    );
     return (
-      findingsHTML +
-      section("Resource metrics", metrics(n), "Recorded evidence") +
-      section("Runtime summary", rows(summary(n))) +
-      section(
-        "Conditions",
-        Array.isArray(r.conditions) && r.conditions.length
-          ? rows(
-              r.conditions.map((c: Resource) => [
-                c.type,
-                `${c.status} · ${c.reason || ""} ${c.message || ""}`,
-              ]),
-            )
-          : empty("Conditions are not included in this inventory."),
-      ) +
       section(
         "Relationships",
         relationshipCards(n, nodes, edges),
-        "Select to traverse",
+        `${edges.filter((e) => e.a === n.id || e.b === n.id).length} direct`,
+      ) +
+      section(
+        "Runtime summary",
+        present.length
+          ? rows(present)
+          : empty("Runtime fields were not collected for this resource."),
+      ) +
+      section("Resource configuration", metrics(n), "Recorded values") +
+      section(
+        "Evidence",
+        `<details><summary>Sources, conditions & assessments</summary>${evidence(g.evidence || [])}${findingsHTML}${Array.isArray(r.conditions) && r.conditions.length ? rows(r.conditions.map((c: Resource) => [c.type, `${c.status} · ${c.reason || ""} ${c.message || ""}`])) : ""}<p class="small">Ownership and selectors describe configured relationships, not observed traffic.</p></details>`,
+      ) +
+      section(
+        "Raw resource",
+        `<details><summary>Inspect raw resource</summary><pre>${esc(JSON.stringify(Object.keys(r).length ? r : g, null, 2))}</pre></details>`,
       )
     );
   }
+
   if (tab === "config") {
     let result = section(
       "Identity",

@@ -1,14 +1,15 @@
 import { buildSpatialModel, matchesResource } from "./spatial-model";
 import { spatialDetails } from "./spatial-details";
-import { spatialGrid, spatialLevel, MIN_SPATIAL_ZOOM } from "./spatial-camera";
+import { spatialLevel, MIN_SPATIAL_ZOOM } from "./spatial-camera";
 import { createSpatialMorph, spatialPose } from "./spatial-morph";
 import {
   createSpatialArt,
   edgeGeometry,
   drawRelationship,
   drawDirectionCue,
-  drawNamespace,
 } from "./spatial-art.js";
+import { drawLightModel } from "./spatial-light-art.js";
+import { spatialFamilies } from "./spatial-catalog.js";
 import { esc } from "./format.js";
 
 /** Canvas and DOM ownership is confined to this mounted view. No global listeners. */
@@ -25,11 +26,15 @@ export function createSpatialRenderer(root, initial) {
     spaceByName = new Map(),
     owners = new Map(),
     neighbors = new Set();
-  let camera = { angle: -0.52, tilt: 0.6, zoom: 0.55, px: 0, py: 0 },
+  let camera = { angle: 0, tilt: Math.PI / 2, zoom: 0.55, px: 0, py: 0 },
     selected = null,
     history = [],
     onlyIssues = false,
     nsFilter = null,
+    familyFilter = null,
+    showRelations = true,
+    topView = new URL(location.href).searchParams.get("view") !== "spatial",
+    spatialOrbit = { angle: -0.52, tilt: 0.6 },
     hit = [],
     namespaceHit = [],
     level = "namespaces",
@@ -38,8 +43,10 @@ export function createSpatialRenderer(root, initial) {
     drag = null,
     notice = "",
     browseAll = false,
-    disposed = false;
+    disposed = false,
+    restoredView = false;
 
+  if (!topView) Object.assign(camera, spatialOrbit);
   let anim = 0;
   const morph = createSpatialMorph();
   let morphFrame = 0;
@@ -94,6 +101,7 @@ export function createSpatialRenderer(root, initial) {
       matchesResource(n, input.resource) &&
       (input.namespace === "all" || n.ns === input.namespace) &&
       (nsFilter === null || n.ns === nsFilter) &&
+      (!familyFilter || n.family === familyFilter) &&
       (!onlyIssues || n.issue)
     );
   }
@@ -176,6 +184,7 @@ export function createSpatialRenderer(root, initial) {
         const space = spaceByName.get(n.ns) || n;
         const origin = owners.get(n.id) || { x: space.x, y: 0, z: space.z };
         const detail =
+          topView ||
           n.primary ||
           n.id === selected ||
           neighbors.has(n.id) ||
@@ -189,11 +198,6 @@ export function createSpatialRenderer(root, initial) {
     root.dataset.visibleEdges = "0";
     let visibleEdges = 0;
     paths = [];
-    const grid = spatialGrid(camera, w, h);
-    for (let x = grid.minX; x <= grid.maxX; x += grid.step)
-      line(project(x, 0, grid.minZ), project(x, 0, grid.maxZ), "#18232e");
-    for (let z = grid.minZ; z <= grid.maxZ; z += grid.step)
-      line(project(grid.minX, 0, z), project(grid.maxX, 0, z), "#18232e");
     spaces
       .slice()
       .sort((a, b) => project(a.x, 0, a.z).depth - project(b.x, 0, b.z).depth)
@@ -207,17 +211,7 @@ export function createSpatialRenderer(root, initial) {
           [s.width / 2, s.depth / 2],
           [-s.width / 2, s.depth / 2],
         ].map(([x, z]) => project(s.x + x, 0, s.z + z));
-        poly(pts, "#14222a", s.color + "65");
-        poly(
-          [
-            pts[3],
-            pts[2],
-            { x: pts[2].x, y: pts[2].y + 12 },
-            { x: pts[3].x, y: pts[3].y + 12 },
-          ],
-          "#0c171f",
-          "#2a3b45",
-        );
+        poly(pts, "#101b21", "#26383d");
         const scopeAlpha = ctx.globalAlpha;
         if (morphState.expansion < 1) {
           ctx.globalAlpha = scopeAlpha * (1 - morphState.expansion);
@@ -227,7 +221,13 @@ export function createSpatialRenderer(root, initial) {
           ctx.translate(center.x, center.y);
           ctx.scale(scale, scale);
           ctx.translate(-center.x, -center.y);
-          const glyph = drawNamespace(ctx, s, project, camera);
+          drawLightModel(
+            ctx,
+            (x, y, z) => project(s.x + x, y, s.z + z),
+            camera,
+            { kind: "Namespace", family: "Compute", color: s.color },
+          );
+          const glyph = { radius: 20 * camera.zoom, center };
           ctx.restore();
           const p = project(s.x, 0, s.z);
           ctx.textAlign = "center";
@@ -267,16 +267,26 @@ export function createSpatialRenderer(root, initial) {
           const label = project(
             s.x - s.width / 2 + 12,
             0,
-            s.z - s.depth / 2 - 24,
+            s.z - s.depth / 2 + 20,
           );
-          text(s.label.toUpperCase(), label.x, label.y, s.color, 12);
+          text(s.label, label.x, label.y, s.color, 12);
           text(s.desc, label.x, label.y + 17, "#8496a5", 11);
         }
         ctx.globalAlpha = 1;
       });
     const connected = new Set([selected]);
     edges
-      .filter((e) => e.a === selected || e.b === selected)
+      .filter(
+        (e) =>
+          showRelations &&
+          ((topView &&
+            !selected &&
+            nodes.length <= 200 &&
+            byId.get(e.a)?.ns === byId.get(e.b)?.ns &&
+            ["ownership", "resolved"].includes(e.kind)) ||
+            e.a === selected ||
+            e.b === selected),
+      )
       .forEach((e) => {
         connected.add(e.a);
         connected.add(e.b);
@@ -317,7 +327,7 @@ export function createSpatialRenderer(root, initial) {
       )
       .forEach((n) => {
         ctx.globalAlpha =
-          n.alpha * (selected !== null && !connected.has(n.id) ? 0.3 : 1);
+          n.alpha * (selected !== null && !connected.has(n.id) ? 0.5 : 1);
         const height = n.height;
         const p = project(n.x, n.y, n.z),
           c = n.color;
@@ -325,11 +335,14 @@ export function createSpatialRenderer(root, initial) {
         ctx.translate(p.x, p.y);
         ctx.scale(n.scale, n.scale);
         ctx.translate(-p.x, -p.y);
-        art.draw(n);
+        drawLightModel(
+          ctx,
+          (x, y, z) => project(n.x + x, n.y + y, n.z + z),
+          camera,
+          { ...n, kind: n.shape },
+        );
         if (n.id === selected) {
-          art.glow(n.x, n.y - 2, n.z, 37, n.color);
           art.ring(n.x, n.y - 2, n.z, n.radius + 4, n.color + "b0", 1);
-          art.ring(n.x, n.y - 2, n.z, n.radius + 8, n.color + "35", 0.7);
         }
         if (n.issue) {
           ctx.beginPath();
@@ -346,18 +359,26 @@ export function createSpatialRenderer(root, initial) {
         ctx.restore();
         ctx.globalAlpha *= Math.max(0, (n.alpha - 0.45) / 0.55);
         if (
+          topView ||
           (n.shape !== "Pod" && camera.zoom > 0.6) ||
           camera.zoom > 1.8 ||
           selected === n.id
         ) {
           ctx.textAlign = "center";
-          text(
-            n.name,
-            p.x,
-            p.y + 23 * camera.zoom,
-            "#d6e3ef",
-            n.shape === "Pod" ? 11 : 12,
-          );
+          ctx.font = "11px -apple-system, BlinkMacSystemFont, sans-serif";
+          let label = n.name;
+          const maxLabelWidth = Math.min(120, 104 * camera.zoom);
+          if (ctx.measureText(label).width > maxLabelWidth) {
+            while (
+              label.length &&
+              ctx.measureText(label + "…").width > maxLabelWidth
+            )
+              label = label.slice(0, -1);
+            label += "…";
+          }
+          text(label, p.x, p.y + 17 * camera.zoom + 12, "#d6e3ef", 11);
+          if (camera.zoom >= 1)
+            text(n.kind, p.x, p.y + 17 * camera.zoom + 25, "#849aa6", 9);
           ctx.textAlign = "left";
         }
         if (n.alpha >= 0.35)
@@ -387,8 +408,9 @@ export function createSpatialRenderer(root, initial) {
     $("#level").textContent =
       {
         namespaces: "NAMESPACE VIEW · Select a namespace to expand",
-        resources:
-          "WORKLOAD VIEW · Zoom closer for Pods and supporting resources",
+        resources: topView
+          ? "TOP VIEW · All resource types · Scroll to zoom"
+          : "WORKLOAD VIEW · Zoom closer for Pods and supporting resources",
         details: "RESOURCE VIEW · Pods and supporting resources",
       }[level] +
       " · " +
@@ -399,9 +421,17 @@ export function createSpatialRenderer(root, initial) {
         : selected === null
           ? "Select a resource to reveal relationships"
           : "One-hop relationships · direction cues, not traffic");
-    $("#direction").style.transformOrigin = "75px 32px";
-    $("#direction").style.transform =
-      `rotate(${(camera.angle * 180) / Math.PI}deg)`;
+    $("#top").classList.toggle("active", topView);
+    $("#spatial").classList.toggle("active", !topView);
+    $("#top").setAttribute("aria-pressed", topView);
+    $("#spatial").setAttribute("aria-pressed", !topView);
+    root.dataset.viewMode = topView ? "top" : "spatial";
+    root.dataset.camera = JSON.stringify(camera);
+    const activeNode = byId.get(selected);
+    $("#selection-path").hidden = !activeNode;
+    $("#selection-path").innerHTML = activeNode
+      ? `<span>SELECTED RESOURCE</span><strong>${esc(activeNode.name)}</strong><span>${neighbors.size ? neighbors.size - 1 : 0} direct relationships · declared / resolved</span>`
+      : "";
     syncMotion();
     if (morphState.active && !anim) morphFrame = requestAnimationFrame(draw);
   }
@@ -414,7 +444,7 @@ export function createSpatialRenderer(root, initial) {
       if (disposed) return;
       anim = 0;
       let k =
-        motionQuery.matches || !motionEnabled ? 1 : Math.min(1, (t - t0) / 350);
+        motionQuery.matches || !motionEnabled ? 1 : Math.min(1, (t - t0) / 240);
       k = 1 - Math.pow(1 - k, 3);
       Object.keys(target).forEach(
         (key) => (camera[key] = start[key] + (target[key] - start[key]) * k),
@@ -449,13 +479,13 @@ export function createSpatialRenderer(root, initial) {
       maxX = Math.max(0, ...corners.map((p) => p.x)),
       minY = Math.min(0, ...corners.map((p) => p.y)),
       maxY = Math.max(0, ...corners.map((p) => p.y));
-    const width = w < 760 ? w - 50 : w - 610,
+    const width = Math.max(100, w - 64),
       zoom = Math.max(
         MIN_SPATIAL_ZOOM,
         Math.min(
-          0.55,
+          1.15,
           width / (maxX - minX + 80),
-          (h - 200) / (maxY - minY + 100),
+          (h - 80) / (maxY - minY + 100),
         ),
       );
     move({
@@ -508,8 +538,8 @@ export function createSpatialRenderer(root, initial) {
       0.7,
       Math.min(
         1.05,
-        (w < 760 ? w - 60 : w - 650) / (maxX - minX + 130),
-        (h - 240) / (maxY - minY + 130),
+        Math.max(100, w - 80) / (maxX - minX + 130),
+        (h - 100) / (maxY - minY + 130),
       ),
     );
     move({
@@ -538,13 +568,12 @@ export function createSpatialRenderer(root, initial) {
     $("#inspector").classList.toggle("selected", selected !== null);
     const n = byId.get(selected);
     if (!n) {
-      $("#inspector").innerHTML =
-        `<div class="eyebrow">A new perspective</div><div class="intro-glyph">◇</div><h2>Explore your<br>infrastructure.</h2><p>Move from the big picture to a single pod. Follow relationships without losing your place.</p><div class="section"><div class="stat"><span>Namespaces</span><b>${spaces.filter((s) => s.name).length}</b></div><div class="stat"><span>Resources</span><b>${nodes.length}</b></div><div class="stat"><span>Relationships</span><b>${edges.length}</b></div></div><p class="small">Select a resource on the map, or search by name, kind or namespace.</p><p class="small">${esc(sourceCaption())}</p>`;
+      $("#inspector").innerHTML = "";
       return;
     }
     $("#crumb").textContent = "/ " + (n.ns || "Cluster scope") + " / " + n.name;
     $("#inspector").innerHTML =
-      `<div class="inspector-head"><button class="close" aria-label="Clear selection">×</button><div class="eyebrow" style="color:${n.color}">${esc(n.kind)} · Resource details</div><h2>${esc(n.name)}</h2><p class="identity">${esc(input.graph?.clusterId || "Cluster")} / ${esc(n.ns || "Cluster scope")}</p><div class="inspector-actions"><span class="status ${n.issue ? "warn" : ""}">${esc(n.health)} · ${(n.graphNode.findingRefs || []).length} findings</span><button id="spatial-focus" class="primary">Focus resource</button></div></div><nav class="detail-nav" aria-label="Resource detail sections">${["overview", "config", "events", "relations"].map((v) => `<button data-detail="${v}" aria-pressed="${v === detailView}" class="${v === detailView ? "active" : ""}">${{ overview: "Overview", config: "Config", events: "Events", relations: "Relations" }[v]}</button>`).join("")}</nav><div class="inspector-body" id="detail-body"></div><div class="inspector-foot">${esc(sourceCaption())}</div>`;
+      `<div class="inspector-head"><button class="close" aria-label="Clear selection">×</button><div class="eyebrow" style="color:${n.color}">${esc(n.kind)}</div><h2>${esc(n.name)}</h2><p class="identity">${esc(n.ns || "Cluster scope")} / ${esc(n.graphNode.apiVersion || "API version unavailable")}</p><div class="inspector-actions"><span class="status ${n.issue ? "warn" : n.health === "Unknown" ? "unknown" : ""}">${esc(n.health)}</span><button id="spatial-focus" class="primary">Focus</button></div></div><nav class="detail-nav" aria-label="Resource detail sections">${["overview", "config", "events", "relations"].map((v) => `<button data-detail="${v}" aria-pressed="${v === detailView}" class="${v === detailView ? "active" : ""}">${{ overview: "Overview", config: "Config", events: "Events", relations: "Relations" }[v]}</button>`).join("")}</nav><div class="inspector-body" id="detail-body"></div><div class="inspector-foot">${esc(sourceCaption())}</div>`;
     $("#spatial-focus").onclick = () => focus(n);
     $(".close").onclick = () => clearSelection();
     root.querySelectorAll("[data-detail]").forEach(
@@ -591,6 +620,7 @@ export function createSpatialRenderer(root, initial) {
     canvas.focus();
   }
   function updateNS() {
+    $("#all-namespaces")?.setAttribute("aria-pressed", nsFilter === null);
     root.querySelectorAll("[data-ns]").forEach((b) => {
       b.classList.toggle("active", b.dataset.ns === nsFilter);
       b.setAttribute("aria-pressed", b.dataset.ns === nsFilter);
@@ -615,12 +645,38 @@ export function createSpatialRenderer(root, initial) {
         };
         $("#namespaces").append(b);
       });
+    const all = document.createElement("button");
+    all.className = "ns";
+    all.id = "all-namespaces";
+    all.innerHTML = `All namespaces<span>${nodes.length}</span>`;
+    all.onclick = fit;
+    $("#namespaces").insertBefore(all, $("#namespaces").children[1]);
+    $("#families").innerHTML = spatialFamilies
+      .map((f) => {
+        const count = nodes.filter((n) => n.family === f.name).length;
+        return count
+          ? `<button class="ns" data-family="${esc(f.name)}" aria-pressed="${familyFilter === f.name}"><i class="swatch" style="background:${f.color}"></i>${esc(f.name)}<span>${count}</span></button>`
+          : "";
+      })
+      .join("");
+    root.querySelectorAll("[data-family]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          familyFilter =
+            familyFilter === b.dataset.family ? null : b.dataset.family;
+          renderNavigation();
+          draw();
+        }),
+    );
+    $("#map-summary").textContent =
+      `${nodes.length} resources · ${edges.length} relationships`;
     $("#count").textContent = nodes.length;
     $("#source-caption").textContent = sourceCaption();
     $("#breadcrumb").textContent =
       input.snapshot.eks?.cluster?.name ||
       input.snapshot.kubernetes?.context ||
       "Cluster";
+    updateNS();
     renderSearch();
   }
   function renderSearch() {
@@ -662,6 +718,11 @@ export function createSpatialRenderer(root, initial) {
           }),
       );
   }
+  $("#relations").onclick = () => {
+    showRelations = !showRelations;
+    $("#relations").setAttribute("aria-pressed", showRelations);
+    draw();
+  };
   $("#search").oninput = renderSearch;
   $("#browse-resources").onclick = () => {
     browseAll = !browseAll;
@@ -693,7 +754,10 @@ export function createSpatialRenderer(root, initial) {
     renderInspector();
     fit();
   };
-  $("#rotate").onclick = () => move({ angle: camera.angle + Math.PI / 4 });
+  $("#rotate").onclick = () => {
+    if (topView) mode(false);
+    else move({ angle: camera.angle + Math.PI / 4 });
+  };
   $("#back").onclick = () => {
     if (history.length) {
       select(history.pop(), false);
@@ -701,7 +765,28 @@ export function createSpatialRenderer(root, initial) {
     }
   };
   function mode(top) {
-    move({ tilt: top ? Math.PI / 2 : 0.6, angle: top ? 0 : -0.52 });
+    if (top === topView) return;
+    // Keep the world point under the viewport center fixed through projection changes.
+    const rx = -camera.px / camera.zoom;
+    const rz = -camera.py / (camera.zoom * Math.sin(camera.tilt));
+    const x = rx * Math.cos(camera.angle) + rz * Math.sin(camera.angle);
+    const z = -rx * Math.sin(camera.angle) + rz * Math.cos(camera.angle);
+    if (top) spatialOrbit = { angle: camera.angle, tilt: camera.tilt };
+    const target = top ? { angle: 0, tilt: Math.PI / 2 } : spatialOrbit;
+    topView = top;
+    const url = new URL(location.href);
+    url.searchParams.set("view", top ? "top" : "spatial");
+    window.history.replaceState(null, "", url);
+    move({
+      ...target,
+      px:
+        -(x * Math.cos(target.angle) - z * Math.sin(target.angle)) *
+        camera.zoom,
+      py:
+        -(x * Math.sin(target.angle) + z * Math.cos(target.angle)) *
+        Math.sin(target.tilt) *
+        camera.zoom,
+    });
     $("#top").classList.toggle("active", top);
     $("#spatial").classList.toggle("active", !top);
     $("#top").setAttribute("aria-pressed", top);
@@ -731,11 +816,18 @@ export function createSpatialRenderer(root, initial) {
     canvas.setPointerCapture(e.pointerId);
   };
   canvas.onpointermove = (e) => {
-    if (!drag) return;
+    if (!drag) {
+      const hovered = pick(e);
+      const node = byId.get(hovered?.id);
+      canvas.title = node
+        ? `${node.name} · ${node.kind} · ${node.ns || "Cluster scope"}`
+        : hovered?.name || "";
+      return;
+    }
     const dx = e.clientX - drag.lastX,
       dy = e.clientY - drag.lastY;
     drag.moved ||= Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4;
-    if (e.shiftKey) {
+    if (e.shiftKey && !topView) {
       camera.angle += dx * 0.006;
       camera.tilt = Math.max(0.2, Math.min(1.57, camera.tilt + dy * 0.004));
     } else {
@@ -813,8 +905,8 @@ export function createSpatialRenderer(root, initial) {
       if (k === "arrowright") camera.px -= 40;
       if (k === "arrowup") camera.py += 40;
       if (k === "arrowdown") camera.py -= 40;
-      if (k === "q") camera.angle -= 0.12;
-      if (k === "e") camera.angle += 0.12;
+      if (k === "q" && !topView) camera.angle -= 0.12;
+      if (k === "e" && !topView) camera.angle += 0.12;
       if (k === "+" || k === "=") zoomBy(1.2);
       if (k === "-") zoomBy(1 / 1.2);
       if (k === "0") fit();
@@ -900,11 +992,102 @@ export function createSpatialRenderer(root, initial) {
       oldResource !== input.resource
     )
       fit();
+    restoreSavedView();
   }
-  update(input);
   resize();
-  fit();
+  update(input);
   const lifecycle = new AbortController();
+  function stateKey() {
+    return `teleskope.workspace:${input.graph?.clusterId || input.snapshot.kubernetes?.context || "cluster"}`;
+  }
+  function saveView() {
+    try {
+      sessionStorage.setItem(
+        stateKey(),
+        JSON.stringify({
+          camera,
+          selected,
+          nsFilter,
+          familyFilter,
+          topView,
+          spatialOrbit,
+          detailView,
+          onlyIssues,
+          showRelations,
+        }),
+      );
+    } catch {
+      /* Storage can be unavailable. */
+    }
+  }
+  function restoreSavedView() {
+    if (restoredView || !Array.isArray(input.graph?.nodes)) return;
+    restoredView = true;
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(stateKey()) || "null");
+      if (
+        saved &&
+        ["angle", "tilt", "zoom", "px", "py"].every((k) =>
+          Number.isFinite(saved.camera?.[k]),
+        ) &&
+        saved.camera.zoom >= MIN_SPATIAL_ZOOM &&
+        saved.camera.zoom <= 4 &&
+        saved.camera.tilt >= 0.2 &&
+        saved.camera.tilt <= Math.PI / 2
+      ) {
+        cancelAnimationFrame(anim);
+        anim = 0;
+        Object.assign(camera, saved.camera);
+        selected = byId.has(saved.selected) ? saved.selected : null;
+        nsFilter = spaces.some((s) => s.name === saved.nsFilter)
+          ? saved.nsFilter
+          : null;
+        familyFilter = saved.familyFilter;
+        topView = !!saved.topView;
+        if (
+          Number.isFinite(saved.spatialOrbit?.angle) &&
+          Number.isFinite(saved.spatialOrbit?.tilt)
+        )
+          spatialOrbit = saved.spatialOrbit;
+        detailView = ["overview", "config", "events", "relations"].includes(
+          saved.detailView,
+        )
+          ? saved.detailView
+          : "overview";
+        onlyIssues = !!saved.onlyIssues;
+        showRelations = saved.showRelations !== false;
+        $("#top").setAttribute("aria-pressed", topView);
+        $("#spatial").setAttribute("aria-pressed", !topView);
+        $("#top").classList.toggle("active", topView);
+        $("#spatial").classList.toggle("active", !topView);
+        $("#issues").setAttribute("aria-pressed", onlyIssues);
+        $("#relations").setAttribute("aria-pressed", showRelations);
+        renderNavigation();
+        renderInspector();
+        draw();
+      }
+    } catch {
+      /* Ignore stale state. */
+    }
+  }
+  window.addEventListener("pagehide", saveView, { signal: lifecycle.signal });
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (
+        e.key === "/" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)
+      ) {
+        e.preventDefault();
+        $(".left").classList.add("open");
+        $("#mobile-nav").setAttribute("aria-expanded", "true");
+        $("#search").focus();
+      }
+    },
+    { signal: lifecycle.signal },
+  );
   document.addEventListener("visibilitychange", draw, {
     signal: lifecycle.signal,
   });
@@ -925,6 +1108,7 @@ export function createSpatialRenderer(root, initial) {
   return {
     update,
     dispose() {
+      saveView();
       disposed = true;
       cancelAnimationFrame(anim);
       anim = 0;

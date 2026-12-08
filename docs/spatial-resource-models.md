@@ -94,6 +94,22 @@ Research and implementation: 2026-12-05. 65 registered resource models, plus the
 
 ## Review and validation
 
-The source-controlled atlas is [web/model-gallery.html](../web/model-gallery.html). From `web/`, run `npm ci` once, then `npm run model-gallery` to open http://127.0.0.1:18951/model-gallery.html. If a gallery server is already running, use its existing tab. The atlas imports the exact production registry and renderer. It supports type/family search, individual drag orbit, shared orbit and top view; all instances are explicitly labeled design samples, not cluster data. It is a development review page, not part of the embedded report bundle.
+The source-controlled atlas is [web/model-gallery.html](../web/model-gallery.html). From `web/`, run `npm ci` once, then `npm run model-gallery` to open http://127.0.0.1:18951/model-gallery.html. If a gallery server is already running, use its existing tab. It is a development review page, not part of the embedded report bundle.
+
+The gallery defaults to **Form study 02 / 轻量版**, a compact visual proposal using shallow geometry, family silhouettes and semantic line marks for all 65 registered resource kinds. **当前版** switches to the existing production renderer at the same camera angle for comparison. The light renderer is shared by the production explorer and gallery in `web/src/domain/spatial-light-art.js`. The mapping table above documents the legacy detailed recipes, retained for gallery comparison. Neither variant's decorative layers represent replica counts or health.
+
+The gallery supports type/family search, empty-state recovery, individual drag or keyboard orbit, shared orbit, top view and camera reset. A compact five-resource strip illustrates the forms in a relationship context; it is explicitly a design example, not collected graph evidence. The card grid and mobile layout are denser, with names outside the model silhouettes and no ornamental pedestals in the study.
 
 Unit coverage checks graph/inventory identity preservation, former alias misses, known and unknown CRD handling, and a distinct finite recipe for every registered kind. Browser QA renders every model, checks that all 65 default-view canvas outputs differ, and inspects orbit and top views. Existing spatial tests cover the integrated graph, morph transitions, reduced motion, large layouts, selection, details and classic rollback.
+
+## Integrated workspace
+
+The production explorer now follows `web/spatial-review.html`: a 57px global header, 184px resource navigator, edge-aligned 292px inspector, flat namespace boundaries, and camera controls at the canvas edge. Top view is the default; Spatial preserves orbit, tilt and semantic zoom. Both use the same light resource models and graph identities. Graph and Table link to the existing topology and workload inventory.
+
+Namespaces pack by actual size with 24 world-unit gutters. Within each namespace, ownership and resolved neighbors occupy adjacent slots; label truncation follows the camera scale, with full names available on hover and in the inspector. Top-view overviews show in-scope ownership/resolved edges for graphs up to 200 resources. Selecting a resource exposes its direct relationships, including cross-scope edges. Lines indicate graph evidence, not measured traffic; declared and inferred links are dashed.
+
+The inspector shows relationships, collected runtime fields, configuration/metrics, then expandable evidence and raw inventory. Supported or unknown Advisor assessments no longer create warning states merely because a finding reference exists. No runtime data is fabricated.
+
+Selection, camera, projection, detail tab and filters survive navigation and reload in session storage, scoped by cluster. Restore waits for the first graph publication, including live pages whose initial embedded graph is empty. Switching projection preserves the world point at the center of the viewport and the selected resource. The narrow layout uses an expandable resource navigator and a bottom inspector.
+
+Open `?view=top` or `?view=spatial` to enter the explorer. The Classic view button returns to the existing topology. The static mock and gallery remain separate review surfaces.

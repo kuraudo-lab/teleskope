@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Teleskope · Spatial workspace review</title>
+    <link rel="stylesheet" href="./src/gallery/spatial-review.css" />
+  </head>
+  <body>
+    <div class="review-bar">
+      <span><i></i> 静态设计评审 <b>02</b><em>示例数据 · 无实时连接</em></span>
+      <div class="review-actions">
+        <button id="overview-state" aria-pressed="false">总览状态</button
+        ><button id="selected-state" aria-pressed="true">资源选中</button
+        ><button id="annotations" aria-pressed="false">设计标注</button
+        ><a href="./model-gallery.html">Model gallery ↗︎</a>
+      </div>
+    </div>
+    <header class="app-header">
+      <a class="brand" href="./spatial-review.html"
+        ><svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <circle cx="14" cy="14" r="10" />
+          <ellipse
+            cx="14"
+            cy="14"
+            rx="15"
+            ry="6"
+            transform="rotate(-40 14 14)"
+          /></svg
+        >teleskope</a
+      >
+      <div class="cluster-switch">
+        <span class="cluster-icon">◇</span> demo-eks <span class="muted">⌄</span
+        ><small>eu-west-1</small>
+      </div>
+      <nav aria-label="主导航">
+        <span class="active">Explore</span><span>Inventory</span
+        ><span>Advisor</span><span>Node watch</span>
+      </nav>
+      <span class="archive-label"><i></i> Recorded snapshot</span>
+    </header>
+    <div class="workspace">
+      <aside class="navigator">
+        <div class="nav-title">WORKSPACE <span>⌘ K</span></div>
+        <div class="search-placeholder">
+          <span>⌕</span> Find a resource <kbd>/</kbd>
+        </div>
+        <div class="nav-section-title">NAMESPACES <small>3</small></div>
+        <div class="nav-item">
+          <i class="scope-icon"></i>All namespaces <small>16</small>
+        </div>
+        <div class="nav-item current">
+          <i class="scope-icon"></i>checkout <small>8</small>
+        </div>
+        <div class="nav-item">
+          <i class="scope-icon"></i>kube-system <small>3</small>
+        </div>
+        <div class="nav-item">
+          <i class="scope-icon"></i>observability <small>3</small>
+        </div>
+        <div class="nav-item scope-item">
+          <span>◇</span>Cluster scope <small>2</small>
+        </div>
+        <div class="nav-section-title resources-title">RESOURCE TYPES</div>
+        <div class="type-item">
+          <i style="--c: #87dfc0"></i>Workloads <small>3</small>
+        </div>
+        <div class="type-item">
+          <i style="--c: #91b5ff"></i>Network <small>5</small>
+        </div>
+        <div class="type-item">
+          <i style="--c: #84cce1"></i>Compute <small>2</small>
+        </div>
+        <div class="type-item">
+          <i style="--c: #bca3ef"></i>Storage <small>1</small>
+        </div>
+        <div class="type-item">
+          <i style="--c: #87929f"></i>Other resources <small>5</small>
+        </div>
+        <div class="nav-bottom">
+          <div class="saved-view">↳ <span>Saved views</span></div>
+          <div class="source-info">
+            <i></i>
+            <div>Snapshot available<small>08 Dec · 03:00 UTC</small></div>
+          </div>
+        </div>
+        <div class="annotation ann-nav">
+          01 · 导航收窄，保留全局入口；图例并入筛选。
+        </div>
+      </aside>
+      <main class="explorer">
+        <div class="explore-toolbar">
+          <div class="view-tabs">
+            <span class="selected">◇ Spatial</span><span>⌘ Graph</span
+            ><span>☷ Table</span>
+          </div>
+          <div class="canvas-options">
+            <span>All states <b>⌄</b></span
+            ><span>Relations <b>⌄</b></span
+            ><span class="more">···</span>
+          </div>
+        </div>
+        <div class="map-heading">
+          <div>
+            <span class="path-muted">demo-eks</span><span class="slash">/</span
+            ><strong>All namespaces</strong>
+          </div>
+          <div class="map-summary">16 resources <i></i> 12 relationships</div>
+        </div>
+        <div class="path-banner">
+          <span class="path-label">SELECTED PATH</span><span>public</span
+          ><b>→</b><span>checkout-api</span><b>→</b><strong>checkout</strong
+          ><b>→</b><span>2 Pods</span
+          ><span class="path-note">Declared & resolved</span>
+        </div>
+        <div class="map-viewport" id="map-viewport">
+          <div class="map-world" id="world">
+            <svg
+              class="relations"
+              viewBox="0 0 860 620"
+              aria-label="示例资源关系"
+            >
+              <defs>
+                <marker
+                  id="arrow"
+                  viewBox="0 0 8 8"
+                  refX="7"
+                  refY="4"
+                  markerWidth="5"
+                  markerHeight="5"
+                  orient="auto"
+                >
+                  <path
+                    d="M1 1 7 4 1 7"
+                    fill="none"
+                    stroke="#789a95"
+                    stroke-width="1"
+                  />
+                </marker>
+              </defs>
+              <g id="edges"></g>
+            </svg>
+            <div
+              class="zone checkout"
+              style="left: 20px; top: 32px; width: 534px; height: 370px"
+            >
+              <div class="zone-title">
+                <span>▱</span> checkout <small>8 resources</small
+                ><span class="zone-summary">2 / 2 ready</span>
+              </div>
+            </div>
+            <div
+              class="zone"
+              style="left: 574px; top: 32px; width: 266px; height: 192px"
+            >
+              <div class="zone-title">
+                <span>▱</span> kube-system <small>3</small>
+              </div>
+            </div>
+            <div
+              class="zone cluster-zone"
+              style="left: 574px; top: 244px; width: 266px; height: 158px"
+            >
+              <div class="zone-title">
+                <span>◇</span> Cluster scope <small>2</small>
+              </div>
+            </div>
+            <div
+              class="zone"
+              style="left: 20px; top: 422px; width: 820px; height: 157px"
+            >
+              <div class="zone-title">
+                <span>▱</span> observability <small>3 resources</small>
+              </div>
+            </div>
+            <div id="nodes"></div>
+            <div class="edge-label selector">selector match</div>
+            <div class="edge-label owner">owns</div>
+            <div class="edge-label scheduling">scheduled on</div>
+            <div class="edge-label storage">mounts</div>
+            <div class="annotation ann-layout">
+              02 · 紧凑分区，轻边界；取消厚底座与满屏网格。
+            </div>
+            <div class="annotation ann-path">
+              03 · 名称与关系优先，模型作为轻量识别符号。
+            </div>
+          </div>
+        </div>
+        <div class="canvas-footer">
+          <div class="edge-legend">
+            <span><i class="line-solid"></i>Resolved / ownership</span
+            ><span><i class="line-dashed"></i>Declared</span>
+          </div>
+          <div class="camera">
+            <span>−</span><span class="zoom">100%</span><span>＋</span
+            ><span class="camera-divider"></span><span>Fit view</span
+            ><span>▱</span>
+          </div>
+        </div>
+        <div class="annotation ann-camera">
+          04 · 相机工具收至边缘，让出主要阅读区域。
+        </div>
+      </main>
+      <aside class="inspector">
+        <div class="inspector-header">
+          <span class="resource-type">DEPLOYMENT</span
+          ><button id="close-inspector" aria-label="关闭详情">×</button>
+          <h1>checkout</h1>
+          <p>checkout <span>/</span> apps/v1</p>
+          <div class="status-row">
+            <span class="ready"><i></i>2 / 2 ready</span
+            ><span class="snapshot-state">Recorded</span>
+          </div>
+        </div>
+        <div class="inspector-tabs">
+          <span class="active">Overview</span><span>Config</span
+          ><span>Events</span><span>Relations</span>
+        </div>
+        <div class="inspector-content">
+          <section>
+            <div class="section-title">Relationships <span>4 direct</span></div>
+            <div class="relation-row">
+              <i class="relation-icon blue">⑂</i>
+              <div><b>checkout-api</b><small>Service · selected by</small></div>
+              <span>↗︎</span>
+            </div>
+            <div class="relation-row">
+              <i class="relation-icon mint">▱</i>
+              <div><b>checkout-7c86</b><small>ReplicaSet · owns</small></div>
+              <span>↗︎</span>
+            </div>
+            <div class="relation-subrow">
+              ↳ <span>2 Pods</span><small>via ReplicaSet</small>
+            </div>
+            <div class="relation-row">
+              <i class="relation-icon violet">▤</i>
+              <div><b>app-config</b><small>ConfigMap · references</small></div>
+              <span>↗︎</span>
+            </div>
+            <div class="relation-row">
+              <i class="relation-icon violet">◉</i>
+              <div>
+                <b>orders-data</b><small>PVC · template reference</small>
+              </div>
+              <span>↗︎</span>
+            </div>
+          </section>
+          <section>
+            <div class="section-title">Runtime summary</div>
+            <dl>
+              <div>
+                <dt>Desired / ready</dt>
+                <dd>2 / 2</dd>
+              </div>
+              <div>
+                <dt>Strategy</dt>
+                <dd>RollingUpdate</dd>
+              </div>
+              <div>
+                <dt>Image</dt>
+                <dd>checkout:v2.8.1</dd>
+              </div>
+            </dl>
+          </section>
+          <section>
+            <div class="section-title">
+              Resource configuration<span>Per Pod</span>
+            </div>
+            <div class="metric-row">
+              <div>
+                <span>CPU request</span><b>100 <small>mCPU</small></b>
+              </div>
+              <div>
+                <span>Memory limit</span><b>256 <small>MiB</small></b>
+              </div>
+            </div>
+            <p class="metric-note">
+              Declared configuration · usage unavailable
+            </p>
+          </section>
+          <section class="evidence">
+            <div class="section-title">Evidence <span>⌄</span></div>
+            <p>Snapshot · Kubernetes API</p>
+            <small
+              >Ownership and selectors describe configured relationships, not
+              observed traffic.</small
+            >
+          </section>
+        </div>
+        <div class="inspector-bottom">
+          <span>↗︎</span> Inspect raw resource <span>⌘ ↵</span>
+        </div>
+        <div class="annotation ann-details">
+          05 · 先看关联，再看关键配置；来源与缺失信息集中收纳。
+        </div>
+      </aside>
+    </div>
+    <script type="module" src="./src/gallery/spatial-review.js"></script>
+  </body>
+</html>

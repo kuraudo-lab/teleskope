@@ -179,16 +179,13 @@ export function drawRelationship(ctx, p) {
   ctx.beginPath();
   ctx.moveTo(x, y);
   ctx.lineTo(x + dx, y + dy);
-  ctx.strokeStyle = color + "0d";
-  ctx.lineWidth = 7;
-  ctx.stroke();
   const g = ctx.createLinearGradient(x, y, x + dx, y + dy);
   g.addColorStop(0, color + "75");
   g.addColorStop(0.5, color + "d0");
   g.addColorStop(1, color + "75");
   ctx.strokeStyle = g;
   ctx.lineWidth = 1.05;
-  if (p.kind === "inferred") ctx.setLineDash([3, 5]);
+  if (p.kind === "inferred" || p.kind === "declared") ctx.setLineDash([3, 5]);
   ctx.stroke();
   ctx.setLineDash([]);
   for (const t of [0, 1]) {
