@@ -153,7 +153,7 @@ func liveContinuityHarness() string {
       output = document.createElement('pre');
       output.id = 'topologyLiveEvidence';
       output.setAttribute('aria-label', 'Topology live continuity evidence');
-      document.querySelector('.topology-workspace .toolbar')?.appendChild(output);
+      document.querySelector('.canvas-footer')?.appendChild(output);
     }
     output.textContent = JSON.stringify(evidence, null, 2);
   };
@@ -165,21 +165,22 @@ func liveContinuityHarness() string {
     }
   };
   const revision = () => Number(document.getElementById('ui-root')?.dataset.revision || -1);
-  const selectedID = () => document.querySelector('[data-node-id][aria-pressed="true"]')?.dataset.nodeId;
+  const scene = () => document.querySelector('.spatial-view');
+  const selectedID = () => scene()?.dataset.selected;
   const refresh = () => document.dispatchEvent(new Event('teleskope:refresh'));
-  const position = id => {
-    const node = [...document.querySelectorAll('[data-node-id]')].find(item => item.dataset.nodeId === id);
-    const card = node?.querySelector('foreignObject');
-    return card ? {x:card.getAttribute('x'),y:card.getAttribute('y')} : null;
-  };
+  const position = () => JSON.parse(scene()?.dataset.selectedPosition || 'null');
   const status = () => fetch('/demo/status', {cache:'no-store'}).then(response => response.json());
   publish();
   (async () => {
-    await waitFor(() => revision() >= 1 && document.querySelector('[data-node-id]'), 'initial graph');
-    const nodes=[...document.querySelectorAll('[data-node-id]')];
-    const element=nodes.find(node => node.getAttribute('aria-label').includes('aws-node')) || nodes[0];
-    const selected={id:element.dataset.nodeId,name:element.getAttribute('aria-label')};
-    element.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+    await waitFor(() => revision() >= 1 && scene()?.dataset.camera, 'initial graph');
+    const search = document.querySelector('.spatial-view #search');
+    search.value = 'aws-node';
+    search.dispatchEvent(new Event('input', {bubbles:true}));
+    await waitFor(() => document.querySelector('[data-result]'), 'resource navigator');
+    const element = document.querySelector('[data-result]');
+    const selected = {id:element.dataset.result,name:element.textContent};
+    element.click();
+    await waitFor(() => selectedID() === selected.id && scene()?.dataset.morphState === 'settled', 'selection');
     const before = {revision:revision(),selected:selectedID(),position:position(selected.id)};
 
     await fetch('/demo/advance', {method:'POST'});

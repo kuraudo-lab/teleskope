@@ -8,23 +8,22 @@ import (
 	"testing"
 )
 
-func TestTopologyAccessibilityColorTokensMeetContrastGates(t *testing.T) {
+func TestWorkspaceAccessibilityColorTokensMeetContrastGates(t *testing.T) {
 	tests := []struct {
 		name, foreground, background string
 		minimum                      float64
 	}{
-		{name: "light text", foreground: "#0f172a", background: "#ffffff", minimum: 4.5},
-		{name: "light muted text", foreground: "#64748b", background: "#ffffff", minimum: 4.5},
-		{name: "light warning text", foreground: "#92400e", background: "#ffffff", minimum: 4.5},
-		{name: "light disabled text", foreground: "#475569", background: "#ffffff", minimum: 4.5},
-		{name: "dark text", foreground: "#e5eefb", background: "#101b2b", minimum: 4.5},
-		{name: "dark muted text", foreground: "#95a7bd", background: "#101b2b", minimum: 4.5},
-		{name: "dark warning text", foreground: "#fbbf24", background: "#101b2b", minimum: 4.5},
-		{name: "dark disabled text", foreground: "#cbd5e1", background: "#101b2b", minimum: 4.5},
-		{name: "light focus indicator", foreground: "#0891b2", background: "#ffffff", minimum: 3},
-		{name: "light selected boundary", foreground: "#2563eb", background: "#ffffff", minimum: 3},
-		{name: "dark focus indicator", foreground: "#22d3ee", background: "#101b2b", minimum: 3},
-		{name: "dark selected boundary", foreground: "#60a5fa", background: "#101b2b", minimum: 3},
+		{name: "light text", foreground: "#253944", background: "#ffffff", minimum: 4.5},
+		{name: "light muted text", foreground: "#5c7280", background: "#ffffff", minimum: 4.5},
+		{name: "light warning text", foreground: "#8e652c", background: "#ffffff", minimum: 4.5},
+		{name: "dark text", foreground: "#d9e3e9", background: "#101920", minimum: 4.5},
+		{name: "dark muted text", foreground: "#8195a3", background: "#101920", minimum: 4.5},
+		{name: "dark warning text", foreground: "#dcb480", background: "#101920", minimum: 4.5},
+		{name: "light focus", foreground: "#317c64", background: "#ffffff", minimum: 3},
+		{name: "dark focus", foreground: "#9cdec7", background: "#101920", minimum: 3},
+		{name: "explore light focus", foreground: "#317c64", background: "#f5f8fa", minimum: 3},
+		{name: "explore light muted", foreground: "#506d7c", background: "#edf3f5", minimum: 4.5},
+		{name: "explore focus", foreground: "#91d9c0", background: "#10171e", minimum: 3},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -34,7 +33,7 @@ func TestTopologyAccessibilityColorTokensMeetContrastGates(t *testing.T) {
 			}
 		})
 	}
-	for _, token := range []string{"--warning-text:#92400e", "--warning-text:#fbbf24", "--disabled-text:#475569", "--disabled-text:#cbd5e1", "color:var(--warning-text)", "color:var(--disabled-text)"} {
+	for _, token := range []string{"--text:#253944", "--muted:#5c7280", "--amber:#8e652c", "--text:#d9e3e9", "--muted:#8195a3", "--amber:#dcb480", "outline:2px solid var(--mint)", "outline:2px solid var(--explore-accent)", "--explore-accent:#317c64"} {
 		if !strings.Contains(uiCSS, token) {
 			t.Errorf("report template missing tested accessibility token %q", token)
 		}

@@ -1,8 +1,8 @@
-# Experimental spatial explorer
+# Explore workspace
 
-The Overview toolbar includes **Enable spatial (experimental)**. It is off by default. Enabling the explorer opens **Top view**; **Spatial** preserves orbit, tilt and semantic zoom. **Classic view** returns to the existing topology. The enable preference uses `teleskope.experimental.spatial` in local storage. `?view=top` and `?view=spatial` also enter the explorer. No server or cluster settings change.
+Explore is the only Overview page and opens in **Top view** by default. **Spatial** preserves orbit, tilt and semantic zoom. `?view=top` and `?view=spatial` choose the projection. Old experimental preferences and classic graph URLs no longer select a legacy page. No server or cluster setting changes.
 
-The workspace follows the approved [page mock](../web/spatial-review.html): a 57px global header, 184px resource navigator, flat namespace boundaries, edge-aligned camera controls, and a 292px inspector that appears on selection. Explore, Inventory, Advisor and Node watch remain accessible. Graph returns to the existing topology; Table opens the workload inventory. The explorer keeps its dark palette independently of the classic report theme.
+The workspace follows the approved [page mock](../web/spatial-review.html): a 57px global header, 184px resource navigator, flat namespace boundaries, edge-aligned camera controls, and a 292px inspector that appears on selection. Explore, Inventory, Advisor and Node watch remain accessible. Table opens the workload inventory. Explore follows the shared theme preference, matching Inventory, Advisor, Node watch and EKS: white panels, pale gray canvas, blue-gray text and green selection accents in light mode. Canvas models, relationships and namespace boundaries repaint in place on theme changes, preserving selection, camera and inspector state.
 
 ## Interaction
 
@@ -20,13 +20,13 @@ The workspace follows the approved [page mock](../web/spatial-review.html): a 57
 
 Namespace sizes follow their resource counts. Unequal scopes pack into columns with 24 world-unit gutters instead of reserving a largest-scope cell for every namespace. Ownership and resolved neighbors are placed near each other. Zoom transitions animate poses without changing permanent graph slots or identities.
 
-The [65-kind model catalog](spatial-resource-models.md) uses shallow semantic symbols shared by the production explorer and model gallery. Deployment uses offset instance cards with a static update mark. Decorative layers do not represent replica counts or health. The gallery retains the previous detailed models for comparison. Unknown kinds use a neutral fallback.
+The [65-kind model catalog](spatial-resource-models.md) uses shallow semantic symbols shared by the production explorer and model gallery. Deployment uses offset instance cards with a static update mark. Decorative layers do not represent replica counts or health. The gallery uses the same light models. Unknown kinds use a neutral fallback.
 
 Namespace boundaries are flat and the background has no ground grid or thick pedestals. Labels truncate to the available screen width; hovering reveals full identity, and selected details retain the full name. Unrelated resources dim while selected neighbors remain legible.
 
 ## Data and compatibility
 
-The view consumes the same graph/snapshot publication as classic topology. Inventory details match by UID and kind/namespace, using names only when a graph node has no UID. A replacement UID cannot inherit the old resource's details. Accepted updates retain camera, selection, detail tab and scroll; removing the selected graph node clears the inspector and reports its removal.
+The view consumes the accepted graph/snapshot publication. Inventory details match by UID and kind/namespace, using names only when a graph node has no UID. A replacement UID cannot inherit the old resource's details. Accepted updates retain camera, selection, detail tab and scroll; removing the selected graph node clears the inspector and reports its removal.
 
 Top-view overviews draw in-scope ownership/resolved relationships for graphs of at most 200 resources. Selecting a resource shows its direct relationships, including cross-scope edges. Spatial and larger graph overviews reveal edges on selection. Declared and inferred relationships are dashed; direction and evidence remain available in the inspector. Scope placement is not itself a connection.
 
@@ -39,10 +39,10 @@ Inspector sections:
 
 Supported or unknown Advisor assessments do not create warnings merely because a finding reference exists. Unsupported assessments and recorded unhealthy resource states still warn. Configuration requests and limits retain declared semantics; one snapshot sample never becomes a trend. No production data is fabricated. Inventory-derived HTML is escaped.
 
-The renderer is component-owned and isolated from classic topology. Animation effects use a separate canvas capped at 30 fps and stop when paused, hidden/offscreen, during morph transitions, or under reduced motion. Offscreen resources are culled. Unmounting disposes observers, listeners and animation frames. Canvas failure restores classic topology. Offline reports remain self-contained, without a CDN, WebGL or new package dependency.
+The renderer is component-owned and uses the shared resource model renderer. Animation effects use a separate canvas capped at 30 fps and stop when paused, hidden/offscreen, during morph transitions, or under reduced motion. Offscreen resources are culled. Unmounting disposes observers, listeners and animation frames. Canvas failure shows retry and Inventory actions. Offline reports remain self-contained, without a CDN, WebGL or new package dependency.
 
 ## Validation and remaining graduation work
 
-Unit tests cover graph identity/recreation, deterministic unequal-scope packing, non-overlap, supported/unsupported assessments, metric semantics, event association, HTML escaping, empty graphs and denied storage. Browser tests cover all 65 models, selection and traversal, projection continuity, reload/navigation restoration, family filtering, live publication updates, deletion, mobile bounds and navigation, Canvas fallback, isolated animation, reduced motion, reversible level transitions and large-graph panning. Existing classic, Hub, offline and navigation acceptance tests remain applicable.
+Unit tests cover graph identity/recreation, deterministic unequal-scope packing, non-overlap, supported/unsupported assessments, metric semantics, event association, HTML escaping, empty graphs and storage restrictions. Browser tests cover all 65 models, selection and traversal, projection continuity, reload/navigation restoration, family filtering, live publication updates, deletion, mobile bounds and navigation, Canvas failure navigation, isolated animation, reduced motion, reversible level transitions and large-graph panning. Hub, offline and navigation acceptance tests remain applicable.
 
-The feature remains experimental. Large-graph performance and label occlusion need further acceptance work, touch pinch is not implemented, and canvas objects have no individual screen-reader semantics; the DOM resource navigator and Relations provide an alternative.
+Large-graph performance and label occlusion need further acceptance work, touch pinch is not implemented, and canvas objects have no individual screen-reader semantics; the DOM resource navigator and Relations provide an alternative.

@@ -7,7 +7,7 @@ The approved four-page mock in [workspace-review.md](workspace-review.md) is imp
 - Advisor: assessment list, independent assessment/coverage counts, domain and status filters, source fields, collection gaps, constraints and rule/freshness details. Contextual navigation opens the relevant resource view.
 - Node watch: compact grouped node tiles, explicit readiness/scheduling/template signals, target comparison, instance details, bound Pods, source evidence and ASG activity. Workload continuity/PDB observations and unregistered instances remain available as expandable sections.
 - EKS overview: data-driven cluster/nodegroup structure, add-on issues, collection coverage and configuration inspector. Details expand to the existing overview projection and raw fields. Missing EC2/Auto Scaling coverage is Unknown; incomplete provider operations are not hidden by complete EKS collection.
-- Explore integration: “Open in Explore” selects and focuses the same resource. Existing Top, Spatial and classic graph modes, source semantics, reduced-motion behavior and saved camera state remain available.
+- Explore integration: “Open in Explore” selects and focuses the same resource. Existing Top and Spatial modes, source semantics, reduced-motion behavior and saved camera state remain available.
 
 ## Data-dependent differences from the static mock
 

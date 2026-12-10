@@ -1,21 +1,6 @@
 import { spatialModelFor } from "./spatial-catalog.js";
 import type { Graph, Resource, Snapshot } from "../runtime/types";
 
-export const SPATIAL_PREFERENCE = "teleskope.experimental.spatial";
-export function readSpatialPreference() {
-  try {
-    return localStorage.getItem(SPATIAL_PREFERENCE) === "true";
-  } catch {
-    return false;
-  }
-}
-export function writeSpatialPreference(enabled: boolean) {
-  try {
-    localStorage.setItem(SPATIAL_PREFERENCE, String(enabled));
-  } catch {
-    /* Session-only in restricted browsers. */
-  }
-}
 export interface SpatialInput {
   graph?: Graph;
   snapshot: Snapshot;

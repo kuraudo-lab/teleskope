@@ -73,12 +73,12 @@ func scaleHarness(profile topology.ScaleProfile) string {
   const profile = {name:%q,nodes:%d,edges:%d,samples:5};
   const samples = [];
   const byId = id => document.getElementById(id);
-  const topologyGraphPolicy = {mode:'unbounded',edges:'selection-only-straight'};
+  const topologyGraphPolicy = {mode:'semantic-zoom',edges:'small-top-view-or-selection'};
   const publish = () => {
     const ordered = [...samples].sort((a,b) => a-b);
     const evidence = {
       profile,
-      rendered: {nodes:Number(byId('topology').dataset.renderNodes),edges:Number(byId('topology').dataset.renderEdges),mode:byId('topology').dataset.renderMode},
+      rendered: {nodes:Number(document.querySelector('.spatial-view').dataset.visibleNodes),edges:Number(document.querySelector('.spatial-view').dataset.visibleEdges),mode:document.querySelector('.spatial-view').dataset.viewMode},
       renderMs: {samples,median:ordered[Math.floor(ordered.length/2)],worst:ordered[ordered.length-1]},
       heapBytes: performance.memory?.usedJSHeapSize ?? null,
       graphPolicy: topologyGraphPolicy,
@@ -98,13 +98,14 @@ func scaleHarness(profile topology.ScaleProfile) string {
     output.textContent = JSON.stringify(evidence, null, 2);
   };
   const measure = () => {
-    document.dispatchEvent(new Event('teleskope:render-topology'));
+    document.dispatchEvent(new Event('teleskope:render-explore'));
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      samples.push(Number(byId('topology').dataset.renderMs));
+      samples.push(Number(document.querySelector('.spatial-view').dataset.renderMs));
       if (samples.length < profile.samples) measure(); else publish();
     }));
   };
-  requestAnimationFrame(measure);
+  const start = () => document.querySelector('.spatial-view')?.dataset.camera ? measure() : requestAnimationFrame(start);
+  requestAnimationFrame(start);
 })();`, profile.Name, profile.Nodes, profile.Edges)
 }
 

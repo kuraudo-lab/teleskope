@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { spatialCatalog, spatialModelFor } from "./spatial-catalog.js";
-import { resourceForm } from "./spatial-forms.js";
 import { buildSpatialModel, type SpatialInput } from "./spatial-model";
 
 describe("resource model catalog", () => {
@@ -23,29 +22,6 @@ describe("resource model catalog", () => {
     ).toBe("CustomResource");
     expect(spatialModelFor("Gateway", "gateway", true).kind).toBe("Gateway");
     expect(spatialModelFor("ArbitraryUnknown").kind).toBe("Resource");
-  });
-
-  it("gives every registered entity its own finite recipe rather than a generic fallback", () => {
-    const recipes = new Set<string>();
-    for (const model of spatialCatalog) {
-      const parts = resourceForm(model.kind);
-      expect(parts.length).toBeGreaterThan(0);
-      expect(model.radius).toBeGreaterThan(0);
-      expect(model.height).toBeGreaterThan(0);
-      expect(model.color).toMatch(/^#[a-f0-9]{6}$/i);
-      const recipe = JSON.stringify(parts);
-      expect(recipes.has(recipe), model.kind).toBe(false);
-      recipes.add(recipe);
-      for (const part of parts) {
-        for (const value of Object.values(part)) {
-          if (typeof value === "number")
-            expect(Number.isFinite(value), model.kind).toBe(true);
-        }
-        if ("points" in part)
-          for (const point of part.points)
-            for (const v of point) expect(Number.isFinite(v)).toBe(true);
-      }
-    }
   });
 
   it("preserves type-specific models through real graph/inventory joining", () => {

@@ -1,11 +1,9 @@
 import { spatialCatalog } from "../domain/spatial-catalog.js";
-import { createSpatialArt } from "../domain/spatial-art.js";
 import { drawLightModel, familyNames } from "./light-models.js";
 const $ = (selector) => document.querySelector(selector);
 const cards = [],
   views = [];
-let mode = "light",
-  selectedFamily = "all";
+let selectedFamily = "all";
 const families = [...new Set(spatialCatalog.map((m) => m.family))];
 function makeView(canvas, model, compact = false) {
   const ctx = canvas.getContext("2d");
@@ -25,7 +23,6 @@ function makeView(canvas, model, compact = false) {
         camera.zoom,
     depth: x * Math.sin(camera.angle) + z * Math.cos(camera.angle),
   });
-  const original = createSpatialArt(ctx, project, camera);
   function draw() {
     if (canvas.closest("[hidden]")) return;
     width = canvas.clientWidth;
@@ -35,21 +32,10 @@ function makeView(canvas, model, compact = false) {
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (mode === "light") {
-      camera.zoom = Math.min(compact ? 1.05 : 1.65, (width - 20) / 48);
-      drawLightModel(ctx, project, camera, model);
-    } else {
-      camera.zoom = Math.min(
-        compact ? 1.05 : 1.8,
-        (width - 20) / (model.radius * 2 + 12),
-        (height - 16) / (model.height * 0.8 + model.radius * 1.2),
-      );
-      ctx.save();
-      ctx.translate(0, model.height * camera.zoom * 0.28);
-      original.draw({ ...model, shape: model.kind, x: 0, y: 0, z: 0 });
-      ctx.restore();
-    }
+    camera.zoom = Math.min(compact ? 1.05 : 1.65, (width - 20) / 48);
+    drawLightModel(ctx, project, camera, model);
   }
+
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "img");
   canvas.setAttribute(
@@ -187,19 +173,6 @@ $("#clear").onclick = () => {
   filter();
   $("#search").focus();
 };
-document.querySelectorAll("[data-mode]").forEach(
-  (button) =>
-    (button.onclick = () => {
-      mode = button.dataset.mode;
-      document.body.dataset.mode = mode;
-      document
-        .querySelectorAll("button[data-mode]")
-        .forEach((b) =>
-          b.setAttribute("aria-pressed", String(b.dataset.mode === mode)),
-        );
-      drawAll();
-    }),
-);
 function setTilt(top) {
   views.forEach((v) => (v.camera.tilt = top ? Math.PI / 2 : 0.8));
   $("#top").setAttribute("aria-pressed", String(top));
@@ -224,5 +197,4 @@ window.addEventListener(
   () => views.forEach((v) => v.observer.disconnect()),
   { once: true },
 );
-document.body.dataset.mode = mode;
 filter();

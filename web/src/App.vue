@@ -12,20 +12,13 @@ import type { BootConfig, Resource } from "./runtime/types";
 import { createReportStore } from "./runtime/report-store";
 import NodeWatch from "./components/NodeWatch.vue";
 import ResourcePage from "./components/ResourcePage.vue";
-import DetailDrawer from "./components/DetailDrawer.vue";
 import AdvisorPage from "./components/AdvisorPage.vue";
 import AnalysisPanel from "./components/AnalysisPanel.vue";
-import TopologyView from "./components/TopologyView.vue";
 import SpatialView from "./components/SpatialView.vue";
 import WorkspaceShell from "./components/workspace/WorkspaceShell.vue";
 import EksOverview from "./components/workspace/EksOverview.vue";
 import "./workspace.css";
-import {
-  readSpatialPreference,
-  writeSpatialPreference,
-} from "./domain/spatial-model";
 import { publicationStatus, eventKind } from "./runtime/source-status";
-import { logo } from "./logo";
 import { symbols } from "./symbols";
 import { pages } from "./domain/pages";
 const read = (id: string, fallback: any = {}) =>
@@ -60,19 +53,6 @@ const page = ref(
 );
 const namespace = ref(url.searchParams.get("namespace") || "all"),
   resource = ref(url.searchParams.get("resource") || "all");
-const namespaceSelection = computed({
-  get: () => (page.value === "eks-node-watch" ? "all" : namespace.value),
-  set: (value: string) => {
-    namespace.value = value;
-  },
-});
-const spatialEnabled = ref(
-  ["top", "spatial"].includes(url.searchParams.get("view") || "") ||
-    readSpatialPreference(),
-);
-const spatialActive = computed(
-  () => page.value === "overview" && spatialEnabled.value,
-);
 const spatialError = ref("");
 const workspaceActive = computed(() => page.value !== "overview");
 const advisorDomain = ref("all"),
@@ -82,31 +62,20 @@ const spatialView = ref<InstanceType<typeof SpatialView>>();
 async function openExplore(value: Resource) {
   selected.value = null;
   selectionMissing.value = false;
-  spatialEnabled.value = true;
-  writeSpatialPreference(true);
+  spatialFailed.value = false;
+  spatialError.value = "";
   page.value = "overview";
   await nextTick();
   if (!spatialView.value?.focusResource(value))
     spatialError.value =
       "This resource is not present in the current graph revision.";
 }
-function toggleSpatial() {
-  spatialEnabled.value = !spatialEnabled.value;
-  writeSpatialPreference(spatialEnabled.value);
-  const next = new URL(location.href);
-  if (spatialEnabled.value) next.searchParams.set("view", "top");
-  else next.searchParams.delete("view");
-  history.replaceState(null, "", next);
-  spatialError.value = "";
-  selected.value = null;
-}
+const spatialFailed = ref(false);
 function spatialUnavailable(message: string) {
-  spatialEnabled.value = false;
-  writeSpatialPreference(false);
+  spatialFailed.value = true;
   spatialError.value = message;
 }
 const selected = ref<Resource | null>(null),
-  menu = ref(""),
   exportOpen = ref(false),
   exportError = ref("");
 const theme = ref(
@@ -133,52 +102,6 @@ const namespaces = computed(() =>
     ),
   ].sort(),
 );
-const groups = [
-  {
-    id: "eks",
-    label: "EKS",
-    items: [
-      ["eks", "Overview"],
-      ["eks-upgrades", "Upgrades"],
-      ["eks-node-watch", "Node watch"],
-      ["eks-compute", "Compute"],
-      ["eks-network", "Network"],
-      ["eks-security", "Security"],
-      ["eks-addons", "Add-ons"],
-    ],
-  },
-  {
-    id: "kubernetes",
-    label: "Kubernetes",
-    items: [
-      ["nodes", "Nodes"],
-      ["images", "Running images"],
-      ["crds", "Custom resources"],
-      ["workloads", "Workloads"],
-      ["network", "Network"],
-      ["security", "Security"],
-      ["policies", "Policies"],
-      ["storage", "Storage"],
-    ],
-  },
-];
-const resourceTypes = [
-  ["all", "All resource types"],
-  ["workload", "Workloads"],
-  ["pod", "Pods"],
-  ["service", "Services"],
-  ["endpoint", "EndpointSlices"],
-  ["ingress", "Ingresses"],
-  ["gateway", "Gateways"],
-  ["gatewayRoute", "Gateway routes"],
-  ["image", "Running images"],
-  ["container", "Running containers"],
-  ["crd", "Custom resources"],
-  ["pvc", "PVCs"],
-  ["storage", "StorageClasses"],
-  ["csi", "CSI drivers"],
-  ["runtime", "RuntimeClasses"],
-];
 const recorded = computed(
   () =>
     Object.values(s.sources).length > 0 &&
@@ -228,35 +151,10 @@ const analysisRequest = computed(() => ({
       selected.value && !selectionMissing.value ? [selected.value] : [],
   },
 }));
-function menuKeys(event: KeyboardEvent) {
-  const group = (event.target as Element).closest(".nav-menu")!;
-  const trigger = group.querySelector<HTMLButtonElement>(".nav-menu-button")!;
-  const items = [
-    ...group.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'),
-  ];
-  if (event.key === "Escape") {
-    menu.value = "";
-    trigger.focus();
-    event.preventDefault();
-    return;
-  }
-  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
-  const index = items.indexOf(event.target as HTMLButtonElement);
-  if (index < 0) {
-    trigger.click();
-    requestAnimationFrame(() => items[0]?.focus());
-  } else
-    items[
-      (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) %
-        items.length
-    ]?.focus();
-  event.preventDefault();
-}
 function selectPage(id: string) {
   page.value = id;
   selected.value = null;
   selectionMissing.value = false;
-  menu.value = "";
 }
 function syncURL() {
   const next = new URL(location.href);
@@ -281,7 +179,6 @@ function onPop() {
 }
 function onOutside(e: MouseEvent) {
   const el = e.target as Element;
-  if (!el.closest("#nav")) menu.value = "";
   if (!el.closest("#exportMenu")) exportOpen.value = false;
 }
 function toggleTheme() {
@@ -566,33 +463,99 @@ onUnmounted(() => {
           :analyze="store.analyze" /></template
     ></ResourcePage>
   </WorkspaceShell>
-  <div v-else class="shell" :class="{ 'spatial-shell': spatialActive }">
-    <header v-if="spatialActive" class="spatial-topbar">
+  <div v-else class="shell spatial-shell">
+    <header class="spatial-topbar">
       <div class="spatial-brand">
         <span class="spatial-logo" aria-hidden="true"></span>teleskope
       </div>
       <div class="spatial-breadcrumb">
-        <b>{{ cluster.name || k.context || "Kubernetes cluster" }}</b
+        <b id="title">{{ cluster.name || k.context || "Kubernetes cluster" }}</b
         ><small>{{ cluster.region || "" }}</small>
       </div>
       <nav id="nav" class="spatial-global-nav" aria-label="Main navigation">
-        <button class="active" @click="selectPage('overview')">Explore</button>
-        <button @click="selectPage('workloads')">Inventory</button>
-        <button @click="selectPage('advisor')">Advisor</button>
-        <button @click="selectPage('eks-node-watch')">Node watch</button>
-        <button @click="selectPage('eks')">EKS</button>
+        <button
+          class="active"
+          data-target="overview"
+          @click="selectPage('overview')"
+        >
+          Explore
+        </button>
+        <button data-target="workloads" @click="selectPage('workloads')">
+          Inventory
+        </button>
+        <button data-target="advisor" @click="selectPage('advisor')">
+          Advisor
+        </button>
+        <button
+          data-target="eks-node-watch"
+          @click="selectPage('eks-node-watch')"
+        >
+          Node watch
+        </button>
+        <button data-target="eks" @click="selectPage('eks')">EKS</button>
       </nav>
       <div class="spatial-header-right">
-        <button
-          id="experimentalSpatial"
-          class="spatial-experimental"
-          aria-label="Use classic view"
-          aria-pressed="true"
-          title="Experimental mode is on. Click to return to the classic view."
-          @click="toggleSpatial"
-        >
-          Classic view
-        </button>
+        <details class="workspace-actions">
+          <summary>Actions</summary>
+          <div class="action-popover">
+            <button
+              v-if="canAnalyze"
+              id="analyzeSnapshot"
+              :disabled="s.loading || s.analyzing"
+              @click="toolbarAnalysis"
+            >
+              Analyze with AI
+            </button>
+            <div id="exportMenu" class="export" :class="{ open: exportOpen }">
+              <button
+                id="exportReport"
+                aria-haspopup="menu"
+                :aria-expanded="exportOpen"
+                @click="exportOpen = !exportOpen"
+              >
+                Export
+              </button>
+              <div class="export-menu" role="menu">
+                <button
+                  role="menuitem"
+                  data-export-format="json"
+                  @click="exportReport('json')"
+                >
+                  JSON</button
+                ><button
+                  role="menuitem"
+                  data-export-format="markdown"
+                  @click="exportReport('markdown')"
+                >
+                  Markdown
+                </button>
+              </div>
+            </div>
+            <button
+              id="themeToggle"
+              :aria-label="`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`"
+              @click="toggleTheme"
+            >
+              {{ theme === "dark" ? "Light" : "Dark" }}
+            </button>
+            <button
+              v-if="boot.mode === 'live'"
+              data-target="events"
+              @click="selectPage('events')"
+            >
+              Events · {{ eventStatus.label }}
+            </button>
+            <button
+              v-if="boot.mode === 'live' && !recorded"
+              id="pause-updates"
+              :aria-pressed="s.paused"
+              @click="store.pause(!s.paused)"
+            >
+              {{ s.paused ? "Resume page updates" : "Pause updates" }}
+            </button>
+          </div>
+        </details>
+
         <span
           >{{
             recorded
@@ -605,214 +568,36 @@ onUnmounted(() => {
         >
       </div>
     </header>
-    <header v-else class="app-topbar">
-      <div class="brand">
-        <div class="logo" aria-hidden="true"><img :src="logo" alt="" /></div>
-        <div>
-          <strong id="title">{{
-            s.loading
-              ? "Waiting for first snapshot"
-              : cluster.name || k.context || "Kubernetes cluster"
-          }}</strong>
-          <p id="subtitle">
-            {{ k.version?.gitVersion || cluster.version || "unknown k8s" }} ·
-            collected {{ s.snapshot.collectedAt || "-" }} ·
-            {{
-              recorded
-                ? "recorded snapshot"
-                : boot.mode === "offline"
-                  ? "archived report"
-                  : "live cluster inventory"
-            }}
-          </p>
-        </div>
-      </div>
-      <nav id="nav" class="app-tabs" aria-label="Report pages">
-        <button
-          v-for="[id, label] in [
-            ['overview', 'Overview'],
-            ['advisor', 'Advisory'],
-          ]"
-          :key="id"
-          class="tab"
-          :class="{ active: page === id }"
-          :data-target="id"
-          :aria-current="page === id ? 'page' : undefined"
-          @click="selectPage(id)"
-        >
-          {{ label }}
-        </button>
-        <div
-          v-for="group in groups"
-          :key="group.id"
-          class="nav-menu"
-          :class="{ open: menu === group.id }"
-          @keydown="menuKeys"
-        >
-          <button
-            class="tab nav-menu-button"
-            aria-haspopup="menu"
-            :aria-expanded="menu === group.id"
-            @click="menu = menu === group.id ? '' : group.id"
-          >
-            {{ group.label }}
-          </button>
-          <div class="nav-menu-items" role="menu" :aria-label="group.label">
-            <button
-              v-for="[id, label] in group.items"
-              :key="id"
-              role="menuitem"
-              class="tab"
-              :class="{ active: page === id }"
-              :data-target="id"
-              @click="selectPage(id)"
-            >
-              {{ label }}
-            </button>
-          </div>
-        </div>
-        <button
-          v-if="boot.mode === 'live'"
-          class="tab"
-          data-target="events"
-          @click="selectPage('events')"
-        >
-          Events
-          <span
-            id="eventsNavStatus"
-            class="nav-status"
-            :class="eventStatus.tone"
-            >{{ eventStatus.label }}</span
-          >
-        </button>
-      </nav>
-      <div class="global-actions">
-        <button
-          v-if="page === 'overview'"
-          id="experimentalSpatial"
-          class="action-button"
-          :aria-pressed="spatialEnabled"
-          @click="toggleSpatial"
-          title="Experimental spatial explorer. Turn off to restore the classic view."
-        >
-          {{
-            spatialEnabled
-              ? "Use classic view"
-              : "Enable spatial (experimental)"
-          }}
-        </button>
-        <select
-          id="focus"
-          v-model="namespaceSelection"
-          class="select"
-          aria-label="Namespace"
-          :disabled="['advisor', 'events', 'eks-node-watch'].includes(page)"
-        >
-          <option value="all">All namespaces</option>
-          <option v-for="ns in namespaces" :key="ns" :value="ns">
-            {{ ns }}
-          </option>
-        </select>
-        <select
-          id="resourceType"
-          v-model="resource"
-          class="select"
-          aria-label="Resource type"
-          :disabled="page !== 'overview'"
-        >
-          <option v-for="[id, label] in resourceTypes" :key="id" :value="id">
-            {{ label }}
-          </option>
-        </select>
-        <button
-          v-if="canAnalyze"
-          id="analyzeSnapshot"
-          class="action-button ai-button"
-          :disabled="s.loading || s.analyzing"
-          @click="toolbarAnalysis"
-        >
-          Analyze with AI
-        </button>
-        <div id="exportMenu" class="export" :class="{ open: exportOpen }">
-          <button
-            id="exportReport"
-            class="action-button"
-            aria-haspopup="menu"
-            :aria-expanded="exportOpen"
-            @click="exportOpen = !exportOpen"
-          >
-            Export
-          </button>
-          <div class="export-menu" role="menu">
-            <button
-              role="menuitem"
-              data-export-format="json"
-              @click="exportReport('json')"
-            >
-              JSON</button
-            ><button
-              role="menuitem"
-              data-export-format="markdown"
-              @click="exportReport('markdown')"
-            >
-              Markdown
-            </button>
-          </div>
-        </div>
-        <button
-          id="themeToggle"
-          class="action-button"
-          :aria-label="`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`"
-          @click="toggleTheme"
-        >
-          {{ theme === "dark" ? "Light" : "Dark" }}
-        </button>
-        <button
-          v-if="boot.mode === 'live' && !recorded"
-          id="pause-updates"
-          class="action-button"
-          :aria-pressed="s.paused"
-          @click="store.pause(!s.paused)"
-        >
-          {{ s.paused ? "Resume page updates" : "Pause updates" }}
-        </button>
-      </div>
-    </header>
     <p v-if="s.error || exportError" role="alert" class="error">
       {{ s.error || exportError }}
     </p>
     <p v-if="spatialError" class="error" role="status">{{ spatialError }}</p>
     <SpatialView
       ref="spatialView"
-      v-if="page === 'overview' && spatialEnabled"
-      :graph="s.graph"
-      :snapshot="s.snapshot"
-      :advisor="s.advisor"
-      :sources="s.sources"
-      namespace="all"
-      resource="all"
-      @classic="toggleSpatial"
-      @inventory="selectPage('workloads')"
-      @unavailable="spatialUnavailable"
-    />
-    <TopologyView
-      v-else-if="page === 'overview'"
+      v-if="!spatialFailed"
       :graph="s.graph"
       :snapshot="s.snapshot"
       :advisor="s.advisor"
       :sources="s.sources"
       :namespace="namespace"
       :resource="resource"
-      @select="selectResource"
+      @inventory="selectPage('workloads')"
+      @unavailable="spatialUnavailable"
     />
+    <div v-if="spatialFailed" class="explore-unavailable" role="alert">
+      <h1>Explore unavailable</h1>
+      <p>{{ spatialError }}</p>
+      <button
+        @click="
+          spatialFailed = false;
+          spatialError = '';
+        "
+      >
+        Retry
+      </button>
+      <button @click="selectPage('workloads')">Open Inventory</button>
+    </div>
   </div>
-  <DetailDrawer
-    v-if="selected && !workspaceActive"
-    :selected="selected"
-    :missing="selectionMissing"
-    :snapshot="s.snapshot"
-    @close="selected = null"
-  />
 </template>
 <style>
 .node-watch-entry {

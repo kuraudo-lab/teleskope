@@ -50,7 +50,7 @@ test("every resource page renders and topology survives remount and URL state", 
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("/");
-  await expect(page.locator("#topologySvg")).toBeVisible();
+  await expect(page.locator(".spatial-view")).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("overview.png") });
   for (const [group, ids] of [
     [
@@ -92,14 +92,17 @@ test("every resource page renders and topology survives remount and URL state", 
   await page.locator('[data-target="advisor"]').click();
   await expect(page.locator("#advisor-capabilities")).toBeVisible();
   await page.locator('[data-target="overview"]').click();
-  await expect(page.locator("#topologySvg")).toBeVisible();
-  await page.locator("#topology-search").fill("aws-node");
-  await expect(page).toHaveURL(/topologyQuery=aws-node/);
-  await page.locator('[data-topology-mode="table"]').click();
-  await expect(page.locator("#topology table")).toBeVisible();
+  await expect(page.locator(".spatial-view")).toBeVisible();
+  await page.locator(".spatial-view #search").fill("aws-node");
+  await page.locator("[data-result]").first().click();
+  const selected = await page
+    .locator(".spatial-view")
+    .getAttribute("data-selected");
   await page.reload();
-  await expect(page.locator("#topology-search")).toHaveValue("aws-node");
-  await expect(page.locator("#topology table")).toBeVisible();
+  await expect(page.locator(".spatial-view")).toHaveAttribute(
+    "data-selected",
+    selected!,
+  );
   expect(errors).toEqual([]);
 });
 

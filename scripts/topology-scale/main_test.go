@@ -16,7 +16,7 @@ func TestRenderScalePageUsesSharedUIAndHarness(t *testing.T) {
 		for _, want := range []string{
 			`id="ui-root"`,
 			`window.__teleskopeScaleEvidence`,
-			`teleskope:render-topology`,
+			`teleskope:render-explore`,
 			`"clusterId":"scale-` + profile.Name + `"`,
 			`nodes:` + itoa(profile.Nodes),
 			`edges:` + itoa(profile.Edges),

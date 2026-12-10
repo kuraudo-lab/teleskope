@@ -1,10 +1,8 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   buildSpatialModel,
   resourceHealth,
   nodeEvents,
-  readSpatialPreference,
-  writeSpatialPreference,
   type SpatialInput,
 } from "./spatial-model";
 import { spatialDetails } from "./spatial-details";
@@ -233,22 +231,5 @@ describe("spatial model", () => {
     const i = input();
     delete i.graph;
     expect(buildSpatialModel(i).nodes).toEqual([]);
-  });
-  it("defaults off and tolerates denied preference storage", () => {
-    vi.stubGlobal("localStorage", {
-      getItem: () => {
-        throw Error("denied");
-      },
-      setItem: () => {
-        throw Error("denied");
-      },
-    });
-    expect(readSpatialPreference()).toBe(false);
-    expect(() => writeSpatialPreference(true)).not.toThrow();
-    vi.stubGlobal("localStorage", { getItem: () => "false" });
-    expect(readSpatialPreference()).toBe(false);
-    vi.stubGlobal("localStorage", { getItem: () => "true" });
-    expect(readSpatialPreference()).toBe(true);
-    vi.unstubAllGlobals();
   });
 });

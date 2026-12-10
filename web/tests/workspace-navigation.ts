@@ -22,21 +22,23 @@ export async function navigate(page: Page, id: string) {
       await page.getByRole("button", { name: "Browse workspace" }).click();
     await target.click();
   } else {
-    if (["overview", "advisor"].includes(id))
-      await page.locator(`[data-target="${id}"]`).click();
-    else {
-      await page
-        .getByRole("button", {
-          name: id.startsWith("eks") ? "EKS" : "Kubernetes",
-          exact: true,
-        })
-        .click();
-      await page.locator(`[data-target="${id}"]`).click();
-    }
+    const target = [
+      "overview",
+      "workloads",
+      "advisor",
+      "eks-node-watch",
+      "eks",
+    ].includes(id)
+      ? id
+      : id.startsWith("eks")
+        ? "eks"
+        : "workloads";
+    await page.locator(`.spatial-global-nav [data-target="${target}"]`).click();
+    if (target !== id) await navigate(page, id);
   }
 }
 export async function actions(page: Page) {
   const menu = page.locator(".workspace-actions");
-  if ((await menu.count()) && !((await menu.getAttribute("open")) !== null))
+  if ((await menu.count()) && (await menu.getAttribute("open")) === null)
     await menu.locator("summary").first().click();
 }

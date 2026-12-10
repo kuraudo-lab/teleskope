@@ -1,3 +1,4 @@
+import { spatialTheme, spatialAccent } from "./spatial-theme.js";
 /** Shared compact semantic models for the explorer and model gallery. */
 export const familyNames = {
   Compute: "计算",
@@ -104,8 +105,9 @@ const blend = (a, b, t) =>
         .padStart(2, "0"),
     )
     .join("");
-export function drawLightModel(ctx, project, camera, model) {
-  const color = model.color;
+export function drawLightModel(ctx, project, camera, model, mode = "dark") {
+  const palette = spatialTheme(mode);
+  const color = spatialAccent(model.color, mode);
   const family = model.family;
   const kind = model.kind;
   const shape =
@@ -171,15 +173,15 @@ export function drawLightModel(ctx, project, camera, model) {
       .forEach((s) =>
         path(
           s.points,
-          blend("#10171d", color, 0.1 * tone),
-          blend("#222c35", color, 0.14),
+          blend(palette.side, color, 0.1 * tone),
+          blend(palette.rim, color, 0.14),
           0.5,
         ),
       );
     path(
       b,
-      blend("#1a242d", color, 0.15 * tone),
-      blend("#34424e", color, 0.42),
+      blend(palette.face, color, 0.15 * tone),
+      blend(palette.outline, color, 0.42),
       0.8,
     );
   }
@@ -189,8 +191,8 @@ export function drawLightModel(ctx, project, camera, model) {
   if (kind === "Namespace") {
     path(
       shape.map(([x, z]) => project(x * 0.72, y + 0.1, z * 0.72)),
-      "#10171d",
-      blend("#34424e", color, 0.6),
+      palette.side,
+      blend(palette.outline, color, 0.6),
       0.85,
     );
     return;

@@ -4,7 +4,6 @@ import { resolve } from "node:path";
 import { spatialCatalog } from "../src/domain/spatial-catalog.js";
 
 const enable = async (page: import("@playwright/test").Page) => {
-  await page.locator("#experimentalSpatial").click();
   await expect(page.locator(".spatial-view")).toBeVisible();
 };
 const select = async (
@@ -66,46 +65,35 @@ test("every resource model renders through the production explorer without fallb
     ).toBeGreaterThan(0);
   }
   expect(errors).toEqual([]);
-  await page.locator("#experimentalSpatial").click();
-  await expect(page.locator("#topologySvg")).toBeVisible();
 });
-test("spatial is opt-in, persists, and restores the unchanged classic view", async ({
+test("new explorer is the only overview, including legacy preferences and URLs", async ({
   page,
 }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto("/");
-  await expect(page.locator("#topologySvg")).toBeVisible();
-  await expect(page.locator(".spatial-view")).toHaveCount(0);
-  await page.locator("#topology-search").fill("aws-node");
-  await enable(page);
+  await page.addInitScript(() =>
+    localStorage.setItem("teleskope.experimental.spatial", "false"),
+  );
+  await page.goto("/?view=graph&topologyMode=table");
   await expect(page.locator(".spatial-view")).toHaveAttribute(
     "data-view-mode",
     "top",
   );
-  await expect(page.locator(".spatial-view .left")).toHaveCSS(
-    "background-color",
-    "rgb(16, 23, 30)",
-  );
-  await page.reload();
-  await expect(page.locator(".spatial-view")).toBeVisible();
-  await expect(page.locator(".app-topbar")).toHaveCount(0);
-  await expect(page.locator("#nav")).toBeVisible();
-  await expect(page.locator(".spatial-topbar")).toBeVisible();
+  await expect(
+    page.locator("#experimentalSpatial, #topologySvg, .app-topbar"),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: /Classic|⌘ Graph/ }),
+  ).toHaveCount(0);
   const header = await page.locator(".spatial-topbar").boundingBox();
-  expect(header!.x).toBe(0);
-  expect(header!.y).toBe(0);
   expect(header!.height).toBe(57);
-  const scene = await page.locator(".spatial-view").boundingBox();
-  expect(scene!.x).toBe(0);
-  expect(scene!.y).toBe(57);
-  expect(scene!.width).toBe(1440);
-  await page.locator("#experimentalSpatial").click();
-  await expect(page.locator("#topologySvg")).toBeVisible();
-  await expect(page.locator("#topology-search")).toHaveValue("aws-node");
+  await select(page);
+  const selected = await page
+    .locator(".spatial-view")
+    .getAttribute("data-selected");
   await page.reload();
-  await expect(page.locator("#topologySvg")).toBeVisible();
-  expect(errors).toEqual([]);
+  await expect(page.locator(".spatial-view")).toHaveAttribute(
+    "data-selected",
+    selected!,
+  );
 });
 test("real evidence, traversal, camera, filtering and detail sections", async ({
   page,
@@ -222,7 +210,7 @@ test("accepted publications retain selection and detail scroll; deletions clear 
   );
   await expect(page.locator("#inspector")).not.toHaveClass(/selected/);
 });
-test("unsupported canvas falls back without trapping users in the experiment", async ({
+test("unsupported canvas offers Inventory without resurrecting the old page", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -233,14 +221,16 @@ test("unsupported canvas falls back without trapping users in the experiment", a
     } as any;
   });
   await page.goto("/");
-  await page.locator("#experimentalSpatial").click();
-  await expect(page.locator("#topologySvg")).toBeVisible();
-  await expect(page.locator(".spatial-view")).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText(
-    "classic view has been restored",
+  await expect(page.locator(".explore-unavailable")).toContainText(
+    "Explore unavailable",
   );
-  await page.reload();
-  await expect(page.locator("#topologySvg")).toBeVisible();
+  await expect(page.locator("#topologySvg, .spatial-view")).toHaveCount(0);
+  await page.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(page.locator(".explore-unavailable")).toBeVisible();
+  await page
+    .getByRole("button", { name: "Open Inventory", exact: true })
+    .click();
+  await expect(page.locator("#workloadsTable")).toBeVisible();
 });
 
 test("relationship motion uses an isolated layer and respects pause and reduced motion", async ({
@@ -293,7 +283,7 @@ test("relationship motion uses an isolated layer and respects pause and reduced 
   await select(page);
   await page.waitForTimeout(450);
   const detached = await scene.elementHandle();
-  await page.locator("#experimentalSpatial").click();
+  await page.locator('.spatial-global-nav [data-target="workloads"]').click();
   const stopped = await detached!.getAttribute("data-motion-frame");
   await page.waitForTimeout(150);
   expect(await detached!.getAttribute("data-motion-frame")).toBe(stopped);
@@ -507,7 +497,7 @@ test("level morph is visible, reversible, finite and respects motion controls", 
   await zoomTo(0.5);
   await expect(scene).toHaveAttribute("data-morph-state", "running");
   const detached = await scene.elementHandle();
-  await page.locator("#experimentalSpatial").click();
+  await page.locator('.spatial-global-nav [data-target="workloads"]').click();
   const stopped = await detached!.getAttribute("data-morph-expansion");
   await page.waitForTimeout(150);
   expect(await detached!.getAttribute("data-morph-expansion")).toBe(stopped);
@@ -592,3 +582,80 @@ test("mock workspace preserves selection and world focus across views, reload an
     .poll(async () => page.evaluate(() => document.documentElement.scrollWidth))
     .toBe(390);
 });
+
+for (const width of [1440, 390]) {
+  test(`Explore light theme matches workspace and preserves exploration at ${width}px`, async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.addInitScript(() => {
+      if (!localStorage.getItem("teleskope.theme"))
+        localStorage.setItem("teleskope.theme", "dark");
+    });
+    await page.goto("/");
+    const scene = page.locator(".spatial-view");
+    if (width < 760) await page.locator("#mobile-nav").click();
+    await select(page);
+    await page.locator('[data-detail="config"]').click();
+    const selection = await scene.getAttribute("data-selected");
+    const camera = await scene.getAttribute("data-camera");
+    const before = await page
+      .locator("#world")
+      .evaluate((c: HTMLCanvasElement) => c.toDataURL());
+    await page.locator(".workspace-actions summary").click();
+    await page.locator("#themeToggle").click();
+    await expect(scene).toHaveAttribute("data-theme", "light");
+    await expect(page.locator(".spatial-shell")).toHaveCSS(
+      "background-color",
+      "rgb(245, 248, 250)",
+    );
+    await expect(page.locator("#inspector")).toHaveCSS(
+      "background-color",
+      "rgb(255, 255, 255)",
+    );
+    await expect(page.locator("#inspector")).toHaveCSS(
+      "color",
+      "rgb(37, 57, 68)",
+    );
+    await expect(page.locator('[data-detail="config"]')).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    expect(await scene.getAttribute("data-camera")).toBe(camera);
+    expect(await scene.getAttribute("data-selected")).toBe(selection);
+    expect(
+      await page
+        .locator("#world")
+        .evaluate((c: HTMLCanvasElement) => c.toDataURL()),
+    ).not.toBe(before);
+    await page.locator(".workspace-actions summary").click();
+    await page.screenshot({
+      path: testInfo.outputPath("explore-light-top.png"),
+    });
+    await page.locator("#spatial").click();
+    await expect(scene).toHaveAttribute("data-view-mode", "spatial");
+    await page.screenshot({
+      path: testInfo.outputPath("explore-light-spatial.png"),
+    });
+    await page.locator('.spatial-global-nav [data-target="workloads"]').click();
+    await expect(page.locator(".workspace-ui")).toHaveCSS(
+      "color",
+      "rgb(37, 57, 68)",
+    );
+    await page.locator('.app-header [data-target="overview"]').click();
+    await page.reload();
+    await expect(scene).toHaveAttribute("data-theme", "light");
+    await expect(scene).toHaveAttribute("data-selected", selection!);
+    await page.locator(".workspace-actions summary").click();
+    await page.locator("#themeToggle").click();
+    await expect(scene).toHaveAttribute("data-theme", "dark");
+    await expect(page.locator("#inspector")).toHaveCSS(
+      "background-color",
+      "rgb(16, 23, 30)",
+    );
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  });
+}

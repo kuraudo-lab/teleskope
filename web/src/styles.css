@@ -604,33 +604,6 @@ tr:hover td {
 .stack {
   gap: 16px;
 }
-.topology-shell {
-  height: calc(100vh - 190px);
-  min-height: 560px;
-}
-.topology-shell .panel,
-.topology {
-  height: 100%;
-}
-.topology {
-  position: relative;
-  overflow: hidden;
-  background:
-    linear-gradient(rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.045) 1px, transparent 1px),
-    radial-gradient(circle at center, var(--topology-glow), transparent 45%),
-    var(--panel-2);
-  background-size:
-    28px 28px,
-    28px 28px,
-    100% 100%,
-    100% 100%;
-  cursor: grab;
-  user-select: none;
-}
-.topology.panning {
-  cursor: grabbing;
-}
 svg {
   width: 100%;
   height: 100%;
@@ -676,29 +649,6 @@ svg {
   font-weight: 800;
   pointer-events: none;
 }
-.topology-lane rect {
-  fill: rgba(148, 163, 184, 0.045);
-  stroke: var(--line);
-  rx: 14;
-}
-.topology-lane text {
-  fill: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.topology-more rect {
-  fill: rgba(96, 165, 250, 0.08);
-  stroke: rgba(96, 165, 250, 0.32);
-  stroke-dasharray: 5 4;
-  rx: 9;
-}
-.topology-more text {
-  fill: var(--chip-text);
-  font-size: 12px;
-  font-weight: 700;
-}
 .link {
   stroke: var(--link);
   stroke-width: 1.2;
@@ -739,42 +689,6 @@ svg {
 .legend i svg {
   width: 16px;
   height: 16px;
-}
-.drawer {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  width: 640px;
-  max-width: calc(100vw - 44px);
-  max-height: calc(100vh - 44px);
-  overflow: auto;
-  background: var(--drawer-bg);
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  box-shadow: var(--shadow);
-  padding: 16px;
-  transform: translateX(690px);
-  transition: transform 0.2s ease;
-  z-index: 10;
-}
-.drawer.open {
-  transform: translateX(0);
-}
-.drawer header {
-  margin: 0 0 10px;
-  align-items: center;
-}
-.drawer button {
-  background: rgba(96, 165, 250, 0.12);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 6px 9px;
-  cursor: pointer;
-}
-.drawer-body {
-  display: grid;
-  gap: 14px;
 }
 .detail-summary {
   display: grid;
@@ -901,9 +815,6 @@ pre {
   }
   header {
     flex-direction: column;
-  }
-  .topology-shell {
-    height: 640px;
   }
 }
 
@@ -1262,38 +1173,10 @@ th {
 .workload-result {
   border-radius: 7px;
 }
-.topology-shell {
-  height: calc(100vh - 228px);
-  min-height: 580px;
-}
-.topology-shell .panel {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-}
 .legend span {
   border-radius: 999px;
   padding: 4px 7px;
   font-size: 11px;
-}
-.drawer {
-  top: auto;
-  right: 14px;
-  bottom: 14px;
-  max-width: calc(100vw - 28px);
-  max-height: calc(100vh - 28px);
-  border-radius: 8px;
-  padding: 14px;
-}
-.drawer header {
-  padding: 0 0 10px;
-  box-shadow: none;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  background: transparent;
-}
-.drawer button {
-  border-radius: 7px;
 }
 pre {
   font-size: 11px;
@@ -1348,9 +1231,6 @@ pre {
   }
   .cards {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .topology-shell {
-    height: 640px;
   }
 }
 /* Mock page parity: top bar plus three-pane topology workspace. */
@@ -1899,240 +1779,14 @@ body {
 .legend-item.gateway {
   color: #38bdf8;
 }
-.topology-workspace {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  overflow: hidden;
-  height: 100%;
-}
-.topology-segmented {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-.topology-segmented.views {
-  grid-template-columns: 1fr;
-}
-.topology-segmented button {
-  min-width: 0;
-  padding: 7px 8px;
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  color: var(--muted);
-  background: var(--control-bg);
-  cursor: pointer;
-}
-.topology-segmented button[aria-pressed="true"] {
-  color: var(--text);
-  border-color: var(--blue);
-  background: var(--chip);
-}
-.topology-segmented button[aria-selected="true"] {
-  color: var(--text);
-  border-color: var(--blue);
-  background: var(--chip);
-  cursor: default;
-}
-.topology-segmented button:focus-visible,
-.topology-relative-select:focus-visible,
-.topology-context th button:focus-visible,
 .icon-button:focus-visible {
   outline: 2px solid var(--cyan);
   outline-offset: 2px;
-}
-.topology-complexity-notice {
-  flex: 1 0 100%;
-  margin: 0;
-  color: var(--warning-text);
-  font-size: 12px;
-}
-.topology-control-row {
-  display: grid;
-  gap: 5px;
-}
-.topology-control-row select {
-  width: 100%;
-}
-.topology-evidence-legend {
-  display: grid;
-  gap: 6px;
-}
-.topology-evidence-legend span {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.topology-evidence-legend i {
-  width: 10px;
-  height: 3px;
-  background: var(--blue);
-}
-.topology-evidence-legend .ownership i {
-  background: var(--purple);
-}
-.topology-evidence-legend .resolved i {
-  background: var(--green);
-}
-.topology-evidence-legend .inferred i {
-  background: var(--amber);
-}
-.topology-evidence-legend .observed i {
-  background: var(--red);
-}
-.topology-table-wrap {
-  min-width: 760px;
-  padding: 14px;
-}
-.topology-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-.topology-table th {
-  padding: 0;
-}
-.topology-table th button {
-  width: 100%;
-  padding: 9px 10px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  color: var(--muted);
-  background: var(--table-head-bg);
-  text-align: left;
-  cursor: pointer;
-}
-.topology-table th button:focus-visible,
-.topology-table-select:focus-visible {
-  outline: 2px solid var(--cyan);
-  outline-offset: -2px;
-}
-.topology-table td {
-  border-bottom: 1px solid var(--table-line);
-}
-.topology-table tr[aria-selected="true"] {
-  background: var(--chip);
-}
-.topology-table-select {
-  width: 100%;
-  border: 0;
-  padding: 0;
-  color: inherit;
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-}
-.topology-coverage {
-  display: grid;
-  gap: 6px;
-  margin-top: 10px;
-}
-.topology-coverage-item {
-  padding: 7px 8px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 11px;
-}
-.topology-context {
-  display: grid;
-  gap: 10px;
-  margin-top: 10px;
-}
-.topology-context details {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  overflow: hidden;
-}
-.topology-context summary {
-  padding: 8px;
-  cursor: pointer;
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-.topology-context table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 11px;
-}
-.topology-context th button {
-  width: 100%;
-  border: 0;
-  padding: 6px 8px;
-  background: var(--table-head-bg);
-  color: var(--muted);
-  text-align: left;
-  cursor: pointer;
-}
-.topology-context td {
-  padding: 6px 8px;
-  border-top: 1px solid var(--table-line);
-  vertical-align: top;
-}
-.topology-relative-select {
-  border: 0;
-  padding: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.topology-finding {
-  padding: 8px;
-  border-top: 1px solid var(--table-line);
-  font-size: 11px;
-}
-.topology-finding strong {
-  display: block;
-}
-.topology-finding small {
-  color: var(--muted);
-}
-.topology-metric-control {
-  display: grid;
-  gap: 6px;
-  padding: 8px;
-}
-.topology-metric-card {
-  padding: 8px;
-  border-top: 1px solid var(--table-line);
-  font-size: 11px;
-}
-.topology-metric-card svg {
-  width: 100%;
-  height: 38px;
-  color: var(--cyan);
-  overflow: visible;
-}
-.topology-metric-card .metric-line {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 2;
-  vector-effect: non-scaling-stroke;
-}
-.topology-metric-card .metric-dot {
-  fill: currentColor;
-}
-.topology-raw {
-  max-height: 220px;
-  overflow: auto;
-  margin: 0;
-  padding: 8px;
-  font-size: 10px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .node-metric {
   fill: var(--muted);
   font-size: 9px;
   font-weight: 700;
-}
-.topology-selection-note {
-  color: var(--amber);
 }
 .toolbar {
   display: flex;
@@ -2191,30 +1845,6 @@ body {
     linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
     var(--panel-2);
   background-size: 28px 28px;
-}
-.map-inner {
-  position: relative;
-  min-width: 1180px;
-  min-height: 760px;
-  height: 100%;
-  padding: 18px;
-  overflow: hidden;
-  background: transparent;
-  cursor: grab;
-  user-select: none;
-}
-.map-inner.focused {
-  min-width: 0;
-  min-height: 0;
-}
-.map-inner.panning {
-  cursor: grabbing;
-}
-.map-inner svg {
-  position: absolute;
-  inset: 18px;
-  width: calc(100% - 36px);
-  height: calc(100% - 36px);
 }
 /* Type owns hue; interaction states only change emphasis. */
 .node {
@@ -2400,37 +2030,6 @@ body {
 .link.observed {
   stroke: var(--red);
   stroke-width: 2.4;
-}
-.topology-rank-label {
-  fill: var(--muted);
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-.map-inner > .legend {
-  position: absolute;
-  left: 16px;
-  bottom: 14px;
-  right: 16px;
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-  color: var(--muted);
-  font-size: 12px;
-  pointer-events: none;
-}
-.map-inner > .legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: rgba(8, 17, 31, 0.72);
-  border: 1px solid var(--line);
-  padding: 5px 8px;
-  border-radius: 999px;
-}
-:root[data-theme="light"] .map-inner > .legend span {
-  background: rgba(255, 255, 255, 0.78);
 }
 .inspector-body {
   display: grid;
@@ -3248,29 +2847,9 @@ body[data-active-section="advisor"] .inspector {
     max-width: 100%;
     overflow-x: hidden;
   }
-  .topology-workspace > * {
-    min-width: 0;
-  }
-  .topology-workspace .toolbar {
-    width: 100%;
-    max-width: 100%;
-    flex-wrap: wrap;
-  }
-  .topology-workspace .toolbar-title {
-    flex: 1 0 100%;
-  }
-  .topology-workspace .stat {
-    flex: 1 1 72px;
-    min-width: 0;
-  }
   .map {
     width: 100%;
     min-width: 0;
-  }
-  .topology-context table {
-    display: block;
-    max-width: 100%;
-    overflow-x: auto;
   }
 }
 @media (prefers-reduced-motion: reduce) {

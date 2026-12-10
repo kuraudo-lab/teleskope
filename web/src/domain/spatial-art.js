@@ -1,40 +1,5 @@
-import { drawResourceMesh } from "./spatial-mesh.js";
-/** World-space miniatures. Fixed type colors are accents, never health/traffic. */
+import { spatialTheme, spatialAccent } from "./spatial-theme.js";
 export function createSpatialArt(ctx, project, camera) {
-  const brush = createMiniatureBrush(ctx, project, camera);
-  const layer = document.createElement("canvas");
-  const layerContext = layer.getContext("2d");
-  if (!layerContext) throw new Error("Canvas miniature layer is unavailable");
-  const miniature = createMiniatureBrush(layerContext, project, camera);
-  return {
-    ring: brush.ring,
-    glow: brush.glow,
-    draw(n) {
-      if (ctx.globalAlpha === 1) return brush.draw(n);
-      // Fade the complete miniature once, not each overlapping surface.
-      // Per-face opacity exposes hidden geometry and bright facet seams.
-      const dpr = Math.min(devicePixelRatio || 1, 2);
-      const size = Math.ceil(140 * camera.zoom * dpr);
-      if (layer.width !== size) layer.width = layer.height = size;
-      layerContext.setTransform(1, 0, 0, 1, 0, 0);
-      layerContext.clearRect(0, 0, size, size);
-      const p = project(n.x, n.y, n.z);
-      const side = size / dpr;
-      layerContext.setTransform(
-        dpr,
-        0,
-        0,
-        dpr,
-        size / 2 - p.x * dpr,
-        size / 2 - p.y * dpr,
-      );
-      miniature.draw(n);
-      ctx.drawImage(layer, p.x - side / 2, p.y - side / 2, side, side);
-    },
-  };
-}
-
-function createMiniatureBrush(ctx, project, camera) {
   const tau = Math.PI * 2;
   function circle(x, y, z, r) {
     return Array.from({ length: 49 }, (_, i) =>
@@ -53,93 +18,10 @@ function createMiniatureBrush(ctx, project, camera) {
     ctx.lineWidth = width;
     ctx.stroke();
   }
-  function glow(x, y, z, r, color) {
-    const p = project(x, y, z),
-      rx = r * camera.zoom,
-      ry = Math.max(1, rx * Math.sin(camera.tilt));
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.scale(1, ry / rx);
-    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-    gradient.addColorStop(0, color + "33");
-    gradient.addColorStop(0.6, color + "15");
-    gradient.addColorStop(1, color + "00");
-    ctx.fillStyle = gradient;
-    ctx.beginPath();
-    ctx.arc(0, 0, rx, 0, tau);
-    ctx.fill();
-    ctx.restore();
-  }
-  function draw(n) {
-    ctx.save();
-    glow(n.x, 1, n.z, (n.radius || 26) + 8, "#000000");
-    glow(n.x, n.y - 1, n.z, n.radius || 24, n.color);
-    drawResourceMesh(ctx, project, camera, n);
-    ctx.restore();
-  }
-  return { draw, ring, glow };
+  return { ring };
 }
 
-/** Direction accents are illustrative, never measured packet traffic. */
-export function drawNamespace(ctx, space, project, camera) {
-  const radius =
-    Math.max(
-      24,
-      Math.min(54, Math.min(space.width, space.depth) * camera.zoom * 0.22),
-    ) / camera.zoom;
-  const corners = (r, y) =>
-    Array.from({ length: 6 }, (_, i) => {
-      const angle = (i * Math.PI) / 3 + Math.PI / 6;
-      return project(
-        space.x + Math.cos(angle) * r,
-        y,
-        space.z + Math.sin(angle) * r,
-      );
-    });
-  function polygon(points, fill, stroke) {
-    ctx.beginPath();
-    points.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 0.8;
-    ctx.stroke();
-  }
-  ctx.save();
-  for (const [r, bottom, top] of [
-    [radius, 0, radius * 0.18],
-    [radius * 0.81, radius * 0.29, radius * 0.43],
-  ]) {
-    const a = corners(r, bottom),
-      b = corners(r, top);
-    const sides = a.map((p, i) => ({
-      points: [p, a[(i + 1) % 6], b[(i + 1) % 6], b[i]],
-      depth: (p.depth + a[(i + 1) % 6].depth) / 2,
-    }));
-    sides
-      .sort((a, b) => a.depth - b.depth)
-      .forEach((side) => polygon(side.points, "#1c303b", "#38515e"));
-    const p = project(space.x, top, space.z);
-    const gradient = ctx.createLinearGradient(p.x, p.y - 30, p.x, p.y + 30);
-    gradient.addColorStop(0, "#496573");
-    gradient.addColorStop(1, "#1c303c");
-    polygon(b, gradient, space.color + "bb");
-  }
-  polygon(corners(radius * 0.48, radius * 0.44), "#162a35", space.color);
-  polygon(
-    corners(radius * 0.21, radius * 0.45),
-    space.color + "30",
-    space.color + "99",
-  );
-  ctx.restore();
-  return {
-    radius: radius * camera.zoom,
-    center: project(space.x, radius * 0.2, space.z),
-  };
-}
-
-export function edgeGeometry(a, b, project, zoom, edge) {
+export function edgeGeometry(a, b, project, zoom, edge, mode = "dark") {
   const start = project(
       a.x,
       a.y + (a.height || 30) * 0.4 * (a.scale ?? 1),
@@ -162,7 +44,8 @@ export function edgeGeometry(a, b, project, zoom, edge) {
     dy: (dy / length) * (length - trimA - trimB),
     directed: edge.directed !== false,
     kind: edge.kind,
-    color:
+    port: spatialTheme(mode).port,
+    color: spatialAccent(
       {
         ownership: "#8cdcc6",
         resolved: "#97b8ed",
@@ -170,6 +53,8 @@ export function edgeGeometry(a, b, project, zoom, edge) {
         inferred: "#d8bd8a",
         observed: "#90ddd9",
       }[edge.kind] || "#acbdca",
+      mode,
+    ),
   };
 }
 export function drawRelationship(ctx, p) {
@@ -191,7 +76,7 @@ export function drawRelationship(ctx, p) {
   for (const t of [0, 1]) {
     ctx.beginPath();
     ctx.arc(x + dx * t, y + dy * t, 2.3, 0, Math.PI * 2);
-    ctx.fillStyle = "#13222c";
+    ctx.fillStyle = p.port;
     ctx.fill();
     ctx.strokeStyle = color;
     ctx.lineWidth = 0.8;

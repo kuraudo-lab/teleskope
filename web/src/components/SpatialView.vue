@@ -6,7 +6,6 @@ import "../spatial.css";
 const props = defineProps<SpatialInput>();
 const emit = defineEmits<{
   unavailable: [message: string];
-  classic: [];
   inventory: [];
 }>();
 const root = ref<HTMLElement>();
@@ -21,7 +20,7 @@ onMounted(() => {
   } catch {
     emit(
       "unavailable",
-      "Spatial rendering is unavailable in this browser. The classic view has been restored.",
+      "Spatial rendering is unavailable in this browser. Use Inventory to browse resources or retry Explore.",
     );
   }
 });
@@ -40,7 +39,7 @@ watch(
     } catch {
       emit(
         "unavailable",
-        "Spatial rendering could not update. The classic view has been restored.",
+        "Spatial rendering could not update. Use Inventory to browse resources or retry Explore.",
       );
     }
   },
@@ -88,7 +87,6 @@ onUnmounted(() => renderer?.dispose());
           <button id="top" class="active" aria-pressed="true">
             ▱ Top view
           </button>
-          <button @click="emit('classic')">⌘ Graph</button>
           <button @click="emit('inventory')">☷ Table</button>
         </nav>
         <div class="canvas-options">

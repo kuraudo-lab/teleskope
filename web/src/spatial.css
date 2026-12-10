@@ -1,3 +1,57 @@
+#ui-root .spatial-shell {
+  color-scheme: dark;
+  --explore-bg: #0c1218;
+  --explore-panel: #10171e;
+  --explore-surface: #111d24;
+  --explore-surface-text: #8498a5;
+  --explore-input: #0d141a;
+  --explore-line: #253039;
+  --explore-border: #33424a;
+  --explore-hover: #1b2a30;
+  --explore-active: #172d2a;
+  --explore-active-border: #223b36;
+  --explore-accent: #91d9c0;
+  --explore-active-text: #cde4dc;
+  --explore-healthy: #add9c3;
+  --explore-healthy-bg: #1c3029;
+  --explore-warning: #e3bb86;
+  --explore-warning-bg: #332a1e;
+  --explore-unknown: #9badb9;
+  --explore-unknown-bg: #202c35;
+  --explore-error-bg: #392727;
+  --explore-error: #edb3b3;
+  --explore-strong: #e5f5ee;
+  --explore-text: #d7e1e7;
+  --explore-muted: #8498a5;
+  --explore-shadow: #0006;
+}
+:root[data-theme="light"] #ui-root .spatial-shell {
+  color-scheme: light;
+  --explore-bg: #f5f8fa;
+  --explore-panel: #ffffff;
+  --explore-surface: #edf3f5;
+  --explore-surface-text: #506d7c;
+  --explore-input: #f0f5f7;
+  --explore-line: #d6e1e6;
+  --explore-border: #cbdbe3;
+  --explore-hover: #eaf1f4;
+  --explore-active: #e5f0eb;
+  --explore-active-border: #9cbeaf;
+  --explore-accent: #317c64;
+  --explore-active-text: #2c6b54;
+  --explore-healthy: #326b50;
+  --explore-healthy-bg: #e4f0e9;
+  --explore-warning: #815d29;
+  --explore-warning-bg: #f5efdf;
+  --explore-unknown: #496b8d;
+  --explore-unknown-bg: #e9f0f7;
+  --explore-error-bg: #f7e9e9;
+  --explore-error: #994a4a;
+  --explore-strong: #253944;
+  --explore-text: #253944;
+  --explore-muted: #5c7280;
+  --explore-shadow: #25394426;
+}
 /* Shared workspace shell: measured against the approved top-view mock. */
 #ui-root .shell.spatial-shell {
   display: block;
@@ -7,8 +61,8 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #0c1218;
-  color: #dae3e8;
+  background: var(--explore-bg);
+  color: var(--explore-text);
   font:
     12px/1.5 -apple-system,
     BlinkMacSystemFont,
@@ -25,9 +79,9 @@
   padding: 0 23px;
   margin: 0;
   border: 0;
-  border-bottom: 1px solid #263039;
+  border-bottom: 1px solid var(--explore-line);
   border-radius: 0;
-  background: #10171e;
+  background: var(--explore-panel);
   box-shadow: none;
 }
 #ui-root .spatial-brand {
@@ -42,7 +96,7 @@
 #ui-root .spatial-logo {
   width: 23px;
   height: 23px;
-  border: 1px solid #88d8bf;
+  border: 1px solid var(--explore-accent);
   border-radius: 50%;
   position: relative;
   transform: rotate(-35deg);
@@ -51,14 +105,14 @@
   content: "";
   position: absolute;
   inset: 6px -5px;
-  border: 1px solid #88d8bf;
+  border: 1px solid var(--explore-accent);
   border-radius: 50%;
 }
 #ui-root .spatial-breadcrumb {
   display: flex;
   gap: 10px;
   align-items: center;
-  border-left: 1px solid #263039;
+  border-left: 1px solid var(--explore-line);
   padding-left: 22px;
   max-width: 300px;
   overflow: hidden;
@@ -70,7 +124,7 @@
   text-overflow: ellipsis;
 }
 #ui-root .spatial-breadcrumb small {
-  color: #758590;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-global-nav {
   display: flex;
@@ -80,7 +134,7 @@
 }
 #ui-root .spatial-global-nav button {
   font: inherit;
-  color: #8b99a5;
+  color: var(--explore-muted);
   background: none;
   border: 0;
   border-radius: 0;
@@ -90,11 +144,11 @@
   border-bottom: 2px solid transparent;
 }
 #ui-root .spatial-global-nav button.active {
-  color: #cde4dc;
-  border-bottom-color: #85d8bc;
+  color: var(--explore-active-text);
+  border-bottom-color: var(--explore-accent);
 }
 #ui-root .spatial-global-nav button:hover {
-  color: #e5f5ee;
+  color: var(--explore-strong);
 }
 #ui-root .spatial-header-right {
   margin-left: auto;
@@ -102,17 +156,8 @@
   align-items: center;
   gap: 14px;
   white-space: nowrap;
-  color: #83939f;
+  color: var(--explore-muted);
   font-size: 11px;
-}
-#ui-root .spatial-experimental {
-  font: inherit;
-  border: 1px solid #303d46;
-  background: none;
-  color: #92a5af;
-  border-radius: 4px;
-  padding: 4px 7px;
-  cursor: pointer;
 }
 #ui-root .spatial-shell > .error {
   position: absolute;
@@ -120,17 +165,17 @@
   left: 200px;
   right: 300px;
   z-index: 10;
-  background: #392727;
+  background: var(--explore-error-bg);
   padding: 10px;
 }
 #ui-root .spatial-shell .spatial-view {
-  --bg: #0c1218;
-  --panel: #10171e;
-  --line: #253039;
-  --muted: #7f909c;
-  --text: #d7e1e7;
-  --mint: #91d9c0;
-  color-scheme: dark;
+  --bg: var(--explore-bg);
+  --panel: var(--explore-panel);
+  --line: var(--explore-line);
+  --muted: var(--explore-muted);
+  --text: var(--explore-text);
+  --mint: var(--explore-accent);
+  color-scheme: inherit;
   display: flex;
   position: relative;
   height: calc(100dvh - 57px);
@@ -165,8 +210,8 @@
   padding: 6px 8px;
 }
 #ui-root .spatial-view button:hover {
-  background: #1b2a30;
-  color: #dfede8;
+  background: var(--explore-hover);
+  color: var(--explore-strong);
 }
 #ui-root .spatial-view button:disabled {
   opacity: 0.4;
@@ -174,15 +219,14 @@
 }
 #ui-root .spatial-view button:focus-visible,
 #ui-root .spatial-view input:focus-visible,
-#ui-root .spatial-global-nav button:focus-visible,
-#ui-root .spatial-experimental:focus-visible {
-  outline: 2px solid #91d9c0;
+#ui-root .spatial-global-nav button:focus-visible {
+  outline: 2px solid var(--explore-accent);
   outline-offset: -2px;
 }
 #ui-root .spatial-view button.active,
 #ui-root .spatial-view button[aria-pressed="true"] {
-  background: #172d2a;
-  color: #a9e2cd;
+  background: var(--explore-active);
+  color: var(--explore-active-text);
 }
 #ui-root .spatial-view .panel {
   height: 100%;
@@ -210,7 +254,7 @@
   font-weight: 600;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: #7e929f;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .nav-title {
   display: flex;
@@ -219,30 +263,30 @@
   margin-bottom: 16px;
 }
 #ui-root .spatial-view kbd {
-  border: 1px solid #33424a;
+  border: 1px solid var(--explore-border);
   border-radius: 3px;
   padding: 0 4px;
   font-size: 10px;
-  color: #798c98;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view input {
   width: 100%;
   padding: 7px 8px;
-  background: #0d141a;
-  color: #d7e1e7;
-  border: 1px solid #2b3741;
+  background: var(--explore-input);
+  color: var(--explore-text);
+  border: 1px solid var(--explore-border);
   border-radius: 5px;
   font-size: 11px;
   min-height: 30px;
 }
 #ui-root .spatial-view input::placeholder {
-  color: #82929e;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .browse-resources {
   padding: 7px 0;
   font-size: 10px;
   text-align: left;
-  color: #81929f;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .section {
   display: block;
@@ -276,7 +320,7 @@
 }
 #ui-root .spatial-view .ns > span:last-child {
   margin-left: auto;
-  color: #788b99;
+  color: var(--explore-muted);
   font-size: 10px;
 }
 #ui-root .spatial-view .swatch {
@@ -288,14 +332,14 @@
 #ui-root .spatial-view .nav-bottom {
   margin-top: auto;
   padding-top: 30px;
-  color: #81939f;
+  color: var(--explore-muted);
   font-size: 10px;
   line-height: 1.9;
 }
 #ui-root .spatial-view #source-caption {
   display: block;
   overflow-wrap: anywhere;
-  color: #607682;
+  color: var(--explore-muted);
   font-size: 9px;
 }
 #ui-root .spatial-view .dot {
@@ -304,7 +348,7 @@
   height: 5px;
   margin-right: 6px;
   border-radius: 50%;
-  background: #8fceb6;
+  background: var(--explore-accent);
 }
 #ui-root .spatial-view .results {
   flex-shrink: 0;
@@ -321,7 +365,7 @@
 #ui-root .spatial-view .results button span {
   display: block;
   font-size: 10px;
-  color: #81939f;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .spatial-stage {
   margin: 0;
@@ -342,7 +386,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 0 20px;
-  border-bottom: 1px solid #202c34;
+  border-bottom: 1px solid var(--explore-line);
   gap: 10px;
 }
 #ui-root .spatial-view .view-tabs {
@@ -352,19 +396,19 @@
 }
 #ui-root .spatial-view .view-tabs button {
   padding: 6px 10px;
-  color: #8496a2;
+  color: var(--explore-muted);
   font-size: 11px;
 }
 #ui-root .spatial-view .view-tabs button.active {
-  background: #1a2b2e;
-  color: #c8e2d9;
+  background: var(--explore-active);
+  color: var(--explore-active-text);
 }
 #ui-root .spatial-view .canvas-options {
   display: flex;
   gap: 6px;
   white-space: nowrap;
   font-size: 10px;
-  color: #8297a4;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .scope {
   display: flex;
@@ -382,7 +426,7 @@
   white-space: nowrap;
 }
 #ui-root .spatial-view .scope button {
-  color: #7d929e;
+  color: var(--explore-muted);
   padding: 0;
   display: inline;
 }
@@ -392,21 +436,21 @@
 }
 #ui-root .spatial-view #map-summary {
   font-size: 10px;
-  color: #657c88;
+  color: var(--explore-muted);
   white-space: nowrap;
 }
 #ui-root .spatial-view .selection-path {
   margin: 0 22px 8px;
   padding: 9px 12px;
-  background: #11201f;
-  border: 1px solid #223b36;
+  background: var(--explore-active);
+  border: 1px solid var(--explore-active-border);
   border-radius: 4px;
   display: flex;
   gap: 12px;
   align-items: center;
   min-width: 0;
   font-size: 10px;
-  color: #98b7aa;
+  color: var(--explore-active-text);
 }
 #ui-root .spatial-view .selection-path[hidden] {
   display: none;
@@ -414,7 +458,7 @@
 #ui-root .spatial-view .selection-path > span:first-child {
   font-size: 8px;
   letter-spacing: 1px;
-  color: #668c7c;
+  color: var(--explore-active-text);
   flex-shrink: 0;
 }
 #ui-root .spatial-view .selection-path strong {
@@ -425,7 +469,7 @@
 }
 #ui-root .spatial-view .selection-path > span:last-child {
   margin-left: auto;
-  color: #6a8b80;
+  color: var(--explore-active-text);
   font-size: 9px;
   white-space: nowrap;
 }
@@ -457,7 +501,7 @@
   right: 10px;
   pointer-events: none;
   font-size: 9px;
-  color: #627a86;
+  color: var(--explore-muted);
   margin: 8px 0;
 }
 #ui-root .spatial-view .spatial-message {
@@ -466,7 +510,7 @@
   left: 12px;
   right: 12px;
   text-align: center;
-  color: #b9c9ce;
+  color: var(--explore-text);
   font-size: 11px;
   pointer-events: none;
 }
@@ -482,7 +526,7 @@
   display: flex;
   gap: 14px;
   font-size: 9px;
-  color: #718892;
+  color: var(--explore-muted);
   white-space: nowrap;
 }
 #ui-root .spatial-view .toolbar {
@@ -491,9 +535,9 @@
   gap: 2px;
   margin: 0;
   padding: 2px;
-  border: 1px solid #29363f;
+  border: 1px solid var(--explore-border);
   border-radius: 5px;
-  background: #111a22;
+  background: var(--explore-surface);
   white-space: nowrap;
   flex-wrap: nowrap;
   min-height: 0;
@@ -508,19 +552,19 @@
   font:
     10px ui-monospace,
     monospace;
-  color: #a1b5bf;
+  color: var(--explore-text);
 }
 #ui-root .spatial-view .separator {
   height: 15px;
   width: 1px;
-  background: #2c3b44;
+  background: var(--explore-line);
   margin: 0 3px;
 }
 #ui-root .spatial-view .help {
   padding: 0 22px 10px;
   text-align: right;
   font-size: 9px;
-  color: #566d7b;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .right {
   display: none;
@@ -550,13 +594,13 @@
   float: right;
   border: 0;
   font-size: 18px;
-  color: #8299a6;
+  color: var(--explore-muted);
   padding: 0 3px;
   line-height: 1;
 }
 #ui-root .spatial-view .identity {
   font-size: 10px;
-  color: #7b919d;
+  color: var(--explore-muted);
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -568,20 +612,20 @@
 }
 #ui-root .spatial-view .status {
   font-size: 10px;
-  color: #add9c3;
+  color: var(--explore-healthy);
   padding: 3px 6px;
   border-radius: 4px;
-  background: #1c3029;
+  background: var(--explore-healthy-bg);
 }
 #ui-root .spatial-view .status.warn {
-  color: #e3bb86;
-  background: #332a1e;
+  color: var(--explore-warning);
+  background: var(--explore-warning-bg);
 }
 #ui-root .spatial-view .primary {
   font-size: 10px;
-  color: #819b99;
+  color: var(--explore-active-text);
   padding: 3px 7px;
-  border: 1px solid #2e413e;
+  border: 1px solid var(--explore-active-border);
 }
 #ui-root .spatial-view .detail-nav {
   display: flex;
@@ -595,13 +639,13 @@
   flex: 1;
   padding: 10px 4px;
   border-radius: 0;
-  color: #8498a5;
+  color: var(--explore-muted);
   border-bottom: 2px solid transparent;
 }
 #ui-root .spatial-view .detail-nav button.active {
-  color: #c3e5d6;
+  color: var(--explore-active-text);
   background: none;
-  border-bottom-color: #8ed2b6;
+  border-bottom-color: var(--explore-accent);
 }
 #ui-root .spatial-view .inspector-body {
   display: block;
@@ -631,7 +675,7 @@
 }
 #ui-root .spatial-view .detail-title small {
   font-size: 9px;
-  color: #718792;
+  color: var(--explore-muted);
   font-weight: 400;
 }
 #ui-root .spatial-view .relation {
@@ -640,7 +684,7 @@
   text-align: left;
   border: 0;
   border-radius: 0;
-  border-bottom: 1px solid #1c2a32;
+  border-bottom: 1px solid var(--explore-line);
   background: none;
   padding: 9px 0;
   font-size: 11px;
@@ -648,7 +692,7 @@
 }
 #ui-root .spatial-view .relation small {
   display: block;
-  color: #788f9b;
+  color: var(--explore-muted);
   font-size: 9px;
   margin-top: 2px;
 }
@@ -670,7 +714,7 @@
   border: 0;
 }
 #ui-root .spatial-view .detail-grid dt {
-  color: #8399a6;
+  color: var(--explore-muted);
   font-weight: 400;
   flex: 0 0 42%;
 }
@@ -690,14 +734,14 @@
   display: flex;
   flex-direction: column;
   padding: 9px;
-  border: 1px solid #26343d;
+  border: 1px solid var(--explore-line);
   border-radius: 4px;
-  background: #111d24;
+  background: var(--explore-surface);
   min-width: 0;
 }
 #ui-root .spatial-view .metric-card > span {
   font-size: 9px;
-  color: #7f97a4;
+  color: var(--explore-muted);
   overflow-wrap: anywhere;
 }
 #ui-root .spatial-view .metric-card strong {
@@ -707,7 +751,7 @@
 }
 #ui-root .spatial-view .metric-card strong small {
   font-size: 10px;
-  color: #7f97a4;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .metric-card svg {
   width: 100%;
@@ -716,7 +760,7 @@
 #ui-root .spatial-view .small,
 #ui-root .spatial-view .metric-note,
 #ui-root .spatial-view .empty {
-  color: #7c939f;
+  color: var(--explore-muted);
   font-size: 10px;
   line-height: 1.6;
 }
@@ -724,7 +768,7 @@
 #ui-root .spatial-view .finding {
   font-size: 10px;
   margin: 10px 0;
-  color: #9cafba;
+  color: var(--explore-text);
   overflow-wrap: anywhere;
 }
 #ui-root .spatial-view .source-note p,
@@ -733,13 +777,13 @@
 }
 #ui-root .spatial-view .source-note small {
   font-size: 9px;
-  color: #718b98;
+  color: var(--explore-muted);
 }
 #ui-root .spatial-view .inspector-foot {
   padding: 12px 18px;
   border-top: 1px solid var(--line);
   font-size: 9px;
-  color: #6a818f;
+  color: var(--explore-muted);
   overflow-wrap: anywhere;
 }
 #ui-root .spatial-view .tag-list {
@@ -748,8 +792,8 @@
   gap: 5px;
 }
 #ui-root .spatial-view code {
-  color: #b6cbd3;
-  background: #17252d;
+  color: var(--explore-text);
+  background: var(--explore-surface);
   font-size: 10px;
   padding: 3px;
   overflow-wrap: anywhere;
@@ -757,15 +801,15 @@
 }
 #ui-root .spatial-view details summary {
   cursor: pointer;
-  color: #96b5ad;
+  color: var(--explore-active-text);
   font-size: 10px;
 }
 #ui-root .spatial-view pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font-size: 10px;
-  color: #a9bdc8;
-  background: #0c141a;
+  color: var(--explore-text);
+  background: var(--explore-input);
   padding: 10px;
 }
 #ui-root .spatial-view .mobile {
@@ -854,7 +898,7 @@
     left: 0;
     width: 220px;
     z-index: 6;
-    box-shadow: 10px 0 30px #0006;
+    box-shadow: 10px 0 30px var(--explore-shadow);
   }
   #ui-root .spatial-view .left.open {
     display: flex;
@@ -873,7 +917,7 @@
     height: 48%;
     z-index: 5;
     border-left: 0;
-    border-top: 1px solid #34454e;
+    border-top: 1px solid var(--explore-border);
   }
   #ui-root .spatial-view:has(.right.selected) .spatial-stage {
     padding-bottom: calc((100dvh - 88px) * 0.48);
@@ -924,6 +968,62 @@
 }
 
 #ui-root .spatial-view .status.unknown {
-  color: #9badb9;
-  background: #202c35;
+  color: var(--explore-unknown);
+  background: var(--explore-unknown-bg);
+}
+
+#ui-root .spatial-header-right .workspace-actions {
+  position: relative;
+}
+#ui-root .spatial-header-right summary {
+  cursor: pointer;
+  padding: 6px;
+}
+#ui-root .spatial-header-right .action-popover {
+  position: absolute;
+  right: 0;
+  top: 100%;
+  min-width: 180px;
+  padding: 8px;
+  background: var(--explore-panel);
+  border: 1px solid var(--explore-border);
+  z-index: 50;
+}
+#ui-root .spatial-header-right .action-popover button {
+  display: block;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: var(--explore-active-text);
+  cursor: pointer;
+}
+#ui-root .spatial-header-right .export-menu {
+  background: var(--explore-panel);
+  border: 1px solid var(--explore-border);
+}
+#ui-root .explore-unavailable {
+  padding: 40px;
+  color: var(--explore-active-text);
+}
+#ui-root .explore-unavailable button {
+  padding: 10px 16px;
+  margin: 8px 12px 0 0;
+  cursor: pointer;
+}
+
+#ui-root .spatial-shell > .error {
+  color: var(--explore-error);
+}
+#ui-root .spatial-view .metric-card polyline {
+  stroke: var(--explore-accent);
+}
+#ui-root .spatial-header-right :is(button, summary):focus-visible {
+  outline: 2px solid var(--explore-accent);
+  outline-offset: 2px;
+}
+
+#ui-root .spatial-view .metric-card :is(span, small) {
+  color: var(--explore-surface-text);
 }

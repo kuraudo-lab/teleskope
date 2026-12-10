@@ -1,3 +1,4 @@
+import { spatialTheme, spatialAccent } from "./spatial-theme.js";
 import { buildSpatialModel, matchesResource } from "./spatial-model";
 import { spatialDetails } from "./spatial-details";
 import { spatialLevel, MIN_SPATIAL_ZOOM } from "./spatial-camera";
@@ -18,6 +19,10 @@ export function createSpatialRenderer(root, initial) {
     canvas = $("#world"),
     ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D is unavailable");
+  let theme =
+    document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  let palette = spatialTheme(theme);
+  const accent = (color) => spatialAccent(color, theme);
   let input = { ...initial },
     nodes = [],
     edges = [],
@@ -158,6 +163,7 @@ export function createSpatialRenderer(root, initial) {
     motionFrame = requestAnimationFrame(tick);
   }
   function draw() {
+    const renderStart = performance.now();
     if (disposed) return;
     cancelAnimationFrame(morphFrame);
     morphFrame = 0;
@@ -211,7 +217,7 @@ export function createSpatialRenderer(root, initial) {
           [s.width / 2, s.depth / 2],
           [-s.width / 2, s.depth / 2],
         ].map(([x, z]) => project(s.x + x, 0, s.z + z));
-        poly(pts, "#101b21", "#26383d");
+        poly(pts, palette.scope, palette.boundary);
         const scopeAlpha = ctx.globalAlpha;
         if (morphState.expansion < 1) {
           ctx.globalAlpha = scopeAlpha * (1 - morphState.expansion);
@@ -226,6 +232,7 @@ export function createSpatialRenderer(root, initial) {
             (x, y, z) => project(s.x + x, y, s.z + z),
             camera,
             { kind: "Namespace", family: "Compute", color: s.color },
+            theme,
           );
           const glyph = { radius: 20 * camera.zoom, center };
           ctx.restore();
@@ -235,7 +242,7 @@ export function createSpatialRenderer(root, initial) {
             s.label,
             p.x,
             p.y + glyph.radius * Math.sin(camera.tilt) + 22,
-            s.color,
+            accent(s.color),
             13,
           );
           text(
@@ -244,7 +251,7 @@ export function createSpatialRenderer(root, initial) {
               : s.desc,
             p.x,
             p.y + glyph.radius * Math.sin(camera.tilt) + 39,
-            "#91a4b4",
+            palette.muted,
             11,
           );
           ctx.textAlign = "left";
@@ -269,8 +276,8 @@ export function createSpatialRenderer(root, initial) {
             0,
             s.z - s.depth / 2 + 20,
           );
-          text(s.label, label.x, label.y, s.color, 12);
-          text(s.desc, label.x, label.y + 17, "#8496a5", 11);
+          text(s.label, label.x, label.y, accent(s.color), 12);
+          text(s.desc, label.x, label.y + 17, palette.muted, 11);
         }
         ctx.globalAlpha = 1;
       });
@@ -294,7 +301,7 @@ export function createSpatialRenderer(root, initial) {
           b = posedById.get(e.b);
         if (a && b) {
           visibleEdges++;
-          const path = edgeGeometry(a, b, project, camera.zoom, e);
+          const path = edgeGeometry(a, b, project, camera.zoom, e, theme);
           if (path) {
             ctx.globalAlpha = Math.min(a.alpha, b.alpha);
             drawRelationship(ctx, path);
@@ -330,7 +337,7 @@ export function createSpatialRenderer(root, initial) {
           n.alpha * (selected !== null && !connected.has(n.id) ? 0.5 : 1);
         const height = n.height;
         const p = project(n.x, n.y, n.z),
-          c = n.color;
+          c = accent(n.color);
         ctx.save();
         ctx.translate(p.x, p.y);
         ctx.scale(n.scale, n.scale);
@@ -340,9 +347,10 @@ export function createSpatialRenderer(root, initial) {
           (x, y, z) => project(n.x + x, n.y + y, n.z + z),
           camera,
           { ...n, kind: n.shape },
+          theme,
         );
         if (n.id === selected) {
-          art.ring(n.x, n.y - 2, n.z, n.radius + 4, n.color + "b0", 1);
+          art.ring(n.x, n.y - 2, n.z, n.radius + 4, c + "b0", 1);
         }
         if (n.issue) {
           ctx.beginPath();
@@ -353,7 +361,7 @@ export function createSpatialRenderer(root, initial) {
             0,
             Math.PI * 2,
           );
-          ctx.fillStyle = "#ffa26e";
+          ctx.fillStyle = palette.warning;
           ctx.fill();
         }
         ctx.restore();
@@ -376,9 +384,9 @@ export function createSpatialRenderer(root, initial) {
               label = label.slice(0, -1);
             label += "…";
           }
-          text(label, p.x, p.y + 17 * camera.zoom + 12, "#d6e3ef", 11);
+          text(label, p.x, p.y + 17 * camera.zoom + 12, palette.text, 11);
           if (camera.zoom >= 1)
-            text(n.kind, p.x, p.y + 17 * camera.zoom + 25, "#849aa6", 9);
+            text(n.kind, p.x, p.y + 17 * camera.zoom + 25, palette.muted, 9);
           ctx.textAlign = "left";
         }
         if (n.alpha >= 0.35)
@@ -425,8 +433,14 @@ export function createSpatialRenderer(root, initial) {
     $("#spatial").classList.toggle("active", !topView);
     $("#top").setAttribute("aria-pressed", topView);
     $("#spatial").setAttribute("aria-pressed", !topView);
+    root.dataset.theme = theme;
     root.dataset.viewMode = topView ? "top" : "spatial";
     root.dataset.camera = JSON.stringify(camera);
+    root.dataset.renderMs = String(performance.now() - renderStart);
+    const selectedNode = byId.get(selected);
+    root.dataset.selectedPosition = selectedNode
+      ? JSON.stringify({ x: selectedNode.x, z: selectedNode.z })
+      : "";
     const activeNode = byId.get(selected);
     $("#selection-path").hidden = !activeNode;
     $("#selection-path").innerHTML = activeNode
@@ -573,7 +587,7 @@ export function createSpatialRenderer(root, initial) {
     }
     $("#crumb").textContent = "/ " + (n.ns || "Cluster scope") + " / " + n.name;
     $("#inspector").innerHTML =
-      `<div class="inspector-head"><button class="close" aria-label="Clear selection">×</button><div class="eyebrow" style="color:${n.color}">${esc(n.kind)}</div><h2>${esc(n.name)}</h2><p class="identity">${esc(n.ns || "Cluster scope")} / ${esc(n.graphNode.apiVersion || "API version unavailable")}</p><div class="inspector-actions"><span class="status ${n.issue ? "warn" : n.health === "Unknown" ? "unknown" : ""}">${esc(n.health)}</span><button id="spatial-focus" class="primary">Focus</button></div></div><nav class="detail-nav" aria-label="Resource detail sections">${["overview", "config", "events", "relations"].map((v) => `<button data-detail="${v}" aria-pressed="${v === detailView}" class="${v === detailView ? "active" : ""}">${{ overview: "Overview", config: "Config", events: "Events", relations: "Relations" }[v]}</button>`).join("")}</nav><div class="inspector-body" id="detail-body"></div><div class="inspector-foot">${esc(sourceCaption())}</div>`;
+      `<div class="inspector-head"><button class="close" aria-label="Clear selection">×</button><div class="eyebrow" style="color:${accent(n.color)}">${esc(n.kind)}</div><h2>${esc(n.name)}</h2><p class="identity">${esc(n.ns || "Cluster scope")} / ${esc(n.graphNode.apiVersion || "API version unavailable")}</p><div class="inspector-actions"><span class="status ${n.issue ? "warn" : n.health === "Unknown" ? "unknown" : ""}">${esc(n.health)}</span><button id="spatial-focus" class="primary">Focus</button></div></div><nav class="detail-nav" aria-label="Resource detail sections">${["overview", "config", "events", "relations"].map((v) => `<button data-detail="${v}" aria-pressed="${v === detailView}" class="${v === detailView ? "active" : ""}">${{ overview: "Overview", config: "Config", events: "Events", relations: "Relations" }[v]}</button>`).join("")}</nav><div class="inspector-body" id="detail-body"></div><div class="inspector-foot">${esc(sourceCaption())}</div>`;
     $("#spatial-focus").onclick = () => focus(n);
     $(".close").onclick = () => clearSelection();
     root.querySelectorAll("[data-detail]").forEach(
@@ -635,7 +649,7 @@ export function createSpatialRenderer(root, initial) {
         b.className = "ns";
         b.dataset.ns = s.name;
         b.setAttribute("aria-pressed", s.name === nsFilter);
-        b.innerHTML = `<i class="swatch" style="background:${s.color}"></i>${esc(s.label)}<span>${nodes.filter((n) => n.ns === s.name).length}</span>`;
+        b.innerHTML = `<i class="swatch" style="background:${accent(s.color)}"></i>${esc(s.label)}<span>${nodes.filter((n) => n.ns === s.name).length}</span>`;
         b.onclick = () => {
           if (nsFilter === s.name) {
             fit();
@@ -655,7 +669,7 @@ export function createSpatialRenderer(root, initial) {
       .map((f) => {
         const count = nodes.filter((n) => n.family === f.name).length;
         return count
-          ? `<button class="ns" data-family="${esc(f.name)}" aria-pressed="${familyFilter === f.name}"><i class="swatch" style="background:${f.color}"></i>${esc(f.name)}<span>${count}</span></button>`
+          ? `<button class="ns" data-family="${esc(f.name)}" aria-pressed="${familyFilter === f.name}"><i class="swatch" style="background:${accent(f.color)}"></i>${esc(f.name)}<span>${count}</span></button>`
           : "";
       })
       .join("");
@@ -975,7 +989,7 @@ export function createSpatialRenderer(root, initial) {
     $("#spatial-message").textContent =
       notice ||
       (!nodes.length
-        ? "No topology resources available. The classic view remains available."
+        ? "No topology resources available. Browse collected resources in Inventory."
         : "");
     renderNavigation();
     renderInspector();
@@ -1071,6 +1085,9 @@ export function createSpatialRenderer(root, initial) {
     }
   }
   window.addEventListener("pagehide", saveView, { signal: lifecycle.signal });
+  document.addEventListener("teleskope:render-explore", draw, {
+    signal: lifecycle.signal,
+  });
   document.addEventListener(
     "keydown",
     (e) => {
@@ -1093,6 +1110,23 @@ export function createSpatialRenderer(root, initial) {
   });
   motionQuery.addEventListener("change", draw, {
     signal: lifecycle.signal,
+  });
+  const themeObserver = new MutationObserver(() => {
+    const next =
+      document.documentElement.dataset.theme === "light" ? "light" : "dark";
+    if (next === theme || disposed) return;
+    theme = next;
+    palette = spatialTheme(theme);
+    // Repaint in place: keep camera, selection, inspector tab/scroll and motion state.
+    const heading = $(".inspector-head .eyebrow");
+    if (heading && byId.has(selected))
+      heading.style.color = accent(byId.get(selected).color);
+    renderNavigation();
+    draw();
+  });
+  themeObserver.observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ["data-theme"],
   });
   const intersection = new IntersectionObserver((entries) => {
     inView = entries[0]?.isIntersecting ?? false;
@@ -1135,6 +1169,7 @@ export function createSpatialRenderer(root, initial) {
       lifecycle.abort();
       intersection.disconnect();
       observer.disconnect();
+      themeObserver.disconnect();
       root.onkeydown = null;
     },
   };
